@@ -29,7 +29,7 @@ npm run build      # produces dist/index.html
 
 - Set the **ledmap slot** (saved as `/ledmap<N>.json`; slot 0 is applied at boot) and **preset slot**.
 - Downloads: `ledmap<N>.json`, `segments.json`, `preset.json`, project file.
-- Push: **Upload ledmap** (to `/edit`), **Apply segments** (selects the ledmap, then sets segments), **Save preset**.
+- Push: **Upload ledmap** (to `/upload`), **Apply segments** (selects the ledmap, then sets segments), **Save preset**.
 - Upload the ledmap before using **Live Preview**. Preview colors segments by range, so it only lands on the right LEDs once the map is active. Moved LEDs' segment blinks for about 3 seconds.
 
 ## Notes

@@ -23,7 +23,8 @@ export function useLivePreview() {
 
     const payload = exporter.generatePreviewState(recentSegIds)
     try {
-      await api.applyState(payload)
+      const { seg, ...rest } = payload
+      await api.replaceSegments(seg ?? [], rest)
     } catch {
       // Live preview failures are silent
     }

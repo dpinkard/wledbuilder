@@ -1,5 +1,5 @@
 import { useConnectionStore } from '@/stores/connection'
-import type { WledStatePayload } from '@/types'
+import type { WledSegmentConfig, WledStatePayload } from '@/types'
 
 export function useWledApi() {
   const conn = useConnectionStore()
@@ -32,16 +32,38 @@ export function useWledApi() {
     await post('/json/state', segConfig)
   }
 
-  async function savePreset(presetJson: Record<string, unknown>): Promise<void> {
-    await post('/json/presets', presetJson)
+  /**
+   * Replace the controller's whole segment list. WLED only updates the ids it
+   * is sent, so ids beyond the new list are removed with {id, stop: 0}.
+   */
+  async function replaceSegments(
+    segs: WledSegmentConfig[],
+    extra: Omit<WledStatePayload, 'seg'> = {},
+  ): Promise<void> {
+    const current = (await get('/json/state')) as { seg?: { id: number }[] }
+    const removals = (current.seg ?? [])
+      .map(s => s.id)
+      .filter(id => id >= segs.length)
+      .sort((a, b) => b - a)
+      .map(id => ({ id, stop: 0 }) as WledSegmentConfig)
+    await post('/json/state', { ...extra, seg: [...segs, ...removals] })
   }
 
-  /** Upload to WLED's file editor as /ledmap<slot>.json */
+  /**
+   * Save the controller's CURRENT state to a preset slot via `psave`
+   * (POST /json/state). `sb` keeps segment start/stop and `ib` keeps
+   * on/brightness; without them WLED drops those fields.
+   */
+  async function savePreset(slot: number, name: string, ledmap: number): Promise<void> {
+    await post('/json/state', { psave: slot, n: name, ib: true, sb: true, ledmap })
+  }
+
+  /** Upload to the controller's filesystem as /ledmap<slot>.json via POST /upload */
   async function uploadLedmap(ledmapJson: string, slot: number): Promise<void> {
     const blob = new Blob([ledmapJson], { type: 'application/json' })
     const form = new FormData()
     form.append('data', blob, `/ledmap${slot}.json`)
-    const res = await fetch(`${conn.baseUrl()}/edit`, {
+    const res = await fetch(`${conn.baseUrl()}/upload`, {
       method: 'POST',
       body: form,
     })
@@ -52,6 +74,7 @@ export function useWledApi() {
     testConnection,
     applyState,
     applySegments,
+    replaceSegments,
     savePreset,
     uploadLedmap,
   }
