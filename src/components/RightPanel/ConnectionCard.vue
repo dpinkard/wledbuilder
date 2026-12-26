@@ -1,0 +1,101 @@
+<template>
+  <div class="rounded-lg bg-gray-900 border border-gray-800 p-3 space-y-3">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider">WLED Controller</div>
+
+    <div class="flex gap-2">
+      <input
+        v-model="conn.host"
+        placeholder="192.168.1.x"
+        class="flex-1 bg-gray-800 text-gray-100 text-sm rounded px-2 py-1 border border-gray-700 outline-none focus:border-orange-500 placeholder-gray-600 min-w-0"
+        @keydown.enter="connect"
+      />
+      <input
+        v-model.number="conn.port"
+        type="number"
+        class="w-14 bg-gray-800 text-gray-100 text-xs rounded px-1 py-1 border border-gray-700 outline-none focus:border-orange-500 text-center"
+        min="1"
+        max="65535"
+      />
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        class="flex-1 py-1.5 rounded text-xs font-medium transition-colors"
+        :class="conn.status === 'connected' ? 'bg-gray-700 hover:bg-gray-600 text-gray-200' : 'bg-orange-700 hover:bg-orange-600 text-white'"
+        :disabled="conn.status === 'connecting'"
+        @click="connect"
+      >
+        {{ statusLabel }}
+      </button>
+      <div
+        class="w-2.5 h-2.5 rounded-full shrink-0"
+        :class="{
+          'bg-gray-600': conn.status === 'disconnected',
+          'bg-yellow-400 animate-pulse': conn.status === 'connecting',
+          'bg-green-400': conn.status === 'connected',
+          'bg-red-500': conn.status === 'error',
+        }"
+      />
+    </div>
+
+    <p v-if="conn.status === 'error'" class="text-xs text-red-400 break-words">{{ conn.errorMessage }}</p>
+    <p v-if="deviceInfo" class="text-xs text-gray-400">{{ deviceInfo }}</p>
+
+    <!-- Live preview toggle -->
+    <div class="flex items-center justify-between">
+      <span class="text-xs text-gray-400">Live Preview</span>
+      <button
+        :disabled="conn.status !== 'connected'"
+        class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-30"
+        :class="conn.livePreviewEnabled ? 'bg-orange-600' : 'bg-gray-700'"
+        @click="conn.toggleLivePreview()"
+      >
+        <span
+          class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform"
+          :class="conn.livePreviewEnabled ? 'translate-x-4' : 'translate-x-1'"
+        />
+      </button>
+    </div>
+
+    <details class="text-xs text-gray-600">
+      <summary class="cursor-pointer hover:text-gray-400">CORS setup help</summary>
+      <p class="mt-1 text-gray-500 leading-relaxed">
+        Enable CORS in WLED: <strong class="text-gray-400">Config → WiFi → CORS domain</strong>.
+        Set it to <code class="text-orange-400">*</code> or your app's origin.
+      </p>
+    </details>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { useConnectionStore } from '@/stores/connection'
+import { useWledApi } from '@/composables/useWledApi'
+
+const conn = useConnectionStore()
+const api = useWledApi()
+const deviceInfo = ref('')
+
+const statusLabel = computed(() => {
+  if (conn.status === 'connecting') return 'Connecting…'
+  if (conn.status === 'connected') return 'Disconnect'
+  return 'Connect'
+})
+
+async function connect() {
+  if (conn.status === 'connected') {
+    conn.setStatus('disconnected')
+    deviceInfo.value = ''
+    return
+  }
+  if (!conn.host.trim()) return
+  conn.setStatus('connecting')
+  try {
+    const info = await api.testConnection()
+    conn.setStatus('connected')
+    deviceInfo.value = `${info.name} · v${info.ver}`
+  } catch (e: unknown) {
+    conn.setStatus('error', e instanceof Error ? e.message : String(e))
+  }
+}
+</script>
