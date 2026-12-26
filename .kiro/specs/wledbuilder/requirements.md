@@ -14,6 +14,7 @@ Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A se
 - 1.3 Save the session to a `.wledbuilder.json` project file (LED assignments, segments, order).
 - 1.4 Load a saved project file to resume editing.
 - 1.5 Warn before discarding unsaved changes (new, load, close tab).
+- 1.6 With a controller connected, import its existing layout into a new project. The user picks the segment source (the live segments, or any stored preset that has segments) and a ledmap (none, or any `ledmap*.json` on the controller). Segment ranges are resolved through the map to physical LEDs, so assignments are reconstructed exactly. A summary previews the result before anything is replaced. Segments named "Unused" are left unassigned, so exports round-trip. Segment color comes from the first color slot; grouping and spacing are ignored.
 
 ### 2. Segments
 - 2.1 Create any number of segments with a label and display color.

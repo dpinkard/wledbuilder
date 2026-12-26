@@ -12,11 +12,13 @@ Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, Pinia, Tailwind CSS
 - `useExport`: `generateLedmap`, `generateLedmapFile`, `generateSegmentConfig`, `generatePreset(slot, ledmapSlot)`, `generateProjectFile`, `generatePreviewState`.
 - `useWledApi`: `testConnection`, `applyState`, `applySegments`, `replaceSegments`, `savePreset(slot, name, ledmap)`, `uploadLedmap(json, slot)`.
 - `useFileIO`: downloads, save/load project, ledmap import, file picker.
+- `utils/controllerImport`: pure functions. `buildProjectFile({name, ledCount, map, segments})` turns remote segments plus an optional ledmap into a project file (logical position i shows physical LED `map[i]`; `-1` slots and out-of-range entries are skipped; later segments win on overlap; "Unused" is left unassigned). `presetSources(presets)` lists presets that contain real segments. It uses `.ts` import specifiers so Node can run it directly in tests.
+- `useWledApi.readController`: reads `/json/info`, `/json/state`, `/presets.json`, the file list from `/edit?list=/` (falls back to probing slots 0-9), and each `ledmap*.json`. GET only.
 - `useLivePreview`: debounced (300 ms) preview on LED changes, toggle, and expiry of the recently-moved highlight.
 - `useToast`: shared toast list.
 
 ## Components
-`App` (layout, shortcuts, dialogs, unsaved guard), `TopBar`, `SegmentPanel` (+ `SegmentItem`, `AssignedCounter`), `LedCanvas` (+ `LedToolbar`, `VirtualLedGrid`, `LedTile`), `RightPanel` (+ `ConnectionCard`, `ExportCard`), `NewProjectDialog`, `ToastContainer`.
+`App` (layout, shortcuts, dialogs, unsaved guard), `TopBar`, `SegmentPanel` (+ `SegmentItem`, `AssignedCounter`), `LedCanvas` (+ `LedToolbar`, `VirtualLedGrid`, `LedTile`), `RightPanel` (+ `ConnectionCard`, `ExportCard`), `NewProjectDialog`, `ImportFromControllerDialog` (opened from `ConnectionCard`), `ToastContainer`.
 
 `VirtualLedGrid` renders all tiles in rows sized by a ResizeObserver. It is not virtualized; 2,000 tiles render in about 50 ms.
 

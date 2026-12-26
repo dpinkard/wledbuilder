@@ -25,6 +25,16 @@ npm run build      # produces dist/index.html
 1. In WLED: **Config > WiFi Setup**, enable the CORS option and allow your origin (or `*`). Browsers block requests without it, and a page opened from disk has origin `null`.
 2. Enter the controller IP and port, click **Connect**.
 
+## Import from the controller
+
+Once connected, **Import from controller…** reads what is already on the device and builds a project from it:
+
+- **Segments from**: the live segments, or any stored preset that has segments.
+- **Ledmap**: none, or any `ledmap*.json` on the controller. It defaults to the preset's own map, else the one currently active. Segment ranges apply to the remapped strip, so choose the map they were made with. Because a map plus a segment list says which physical LED is in which segment, the assignments are rebuilt exactly.
+- A summary shows the segment list and LED counts before you confirm. Importing replaces the current project.
+- LEDs no segment covers stay unassigned, and a segment named "Unused" is skipped, so what this app exports imports back unchanged. Segment color comes from the first color slot (black becomes a palette color). Grouping and spacing are ignored.
+- Reading is read-only: nothing on the controller changes.
+
 ## Export and push
 
 - Set the **ledmap slot** (saved as `/ledmap<N>.json`; slot 0 is applied at boot) and **preset slot**.

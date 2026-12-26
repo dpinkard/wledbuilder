@@ -41,6 +41,16 @@
     <p v-if="conn.status === 'error'" class="text-xs text-red-400 break-words">{{ conn.errorMessage }}</p>
     <p v-if="deviceInfo" class="text-xs text-gray-400">{{ deviceInfo }}</p>
 
+    <button
+      :disabled="conn.status !== 'connected'"
+      class="w-full py-1.5 rounded text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+      title="Read segments, presets and ledmaps from the controller into a new project"
+      @click="showImport = true"
+    >
+      ⬇ Import from controller…
+    </button>
+    <ImportFromControllerDialog :visible="showImport" @close="showImport = false" />
+
     <!-- Live preview toggle -->
     <div class="flex items-center justify-between">
       <span class="text-xs text-gray-400">Live Preview</span>
@@ -71,10 +81,12 @@
 import { ref, computed } from 'vue'
 import { useConnectionStore } from '@/stores/connection'
 import { useWledApi } from '@/composables/useWledApi'
+import ImportFromControllerDialog from '@/components/ImportFromControllerDialog.vue'
 
 const conn = useConnectionStore()
 const api = useWledApi()
 const deviceInfo = ref('')
+const showImport = ref(false)
 
 const statusLabel = computed(() => {
   if (conn.status === 'connecting') return 'Connecting…'
