@@ -1,0 +1,57 @@
+# WLED Builder: Requirements
+
+## Overview
+
+WLED Builder is a local browser app (no backend) for assigning physical LEDs to named segments, then exporting or pushing the resulting ledmap, segment config and preset to a WLED controller. It targets decorations such as candy canes, where adjacent LEDs belong to different visual groups (red or white) that cannot be computed and must be assigned by hand.
+
+Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A segment is a start/stop range on the remapped strip. LEDs not assigned to any segment go into a trailing "Unused" segment.
+
+## Requirements
+
+### 1. Project management
+- 1.1 Start a project from an LED count (flat list 0..N-1, all unassigned). No upper limit.
+- 1.2 Import a `ledmap.json` (`{"map":[...]}` or a bare array) to initialise the LED count. Assignments are not reconstructed, since a map does not record segment membership.
+- 1.3 Save the session to a `.wledbuilder.json` project file (LED assignments, segments, order).
+- 1.4 Load a saved project file to resume editing.
+- 1.5 Warn before discarding unsaved changes (new, load, close tab).
+
+### 2. Segments
+- 2.1 Create any number of segments with a label and display color.
+- 2.2 Rename, recolor, delete. Deleting unassigns its LEDs.
+- 2.3 Sidebar lists label, color, LED count. Drag to reorder; order determines position on the remapped strip.
+- 2.4 One segment is active; assignment targets it.
+
+### 3. LED assignment
+- 3.1 LEDs shown as numbered tiles colored by segment (gray if unassigned).
+- 3.2 Click selects one; shift-click selects a range; ctrl/cmd-click toggles.
+- 3.3 Toolbar: assign, unassign, select all, invert, clear, select unassigned, filter by segment. `A` assigns, `Esc` clears.
+- 3.4 Undo/redo (at least 20 steps) with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
+- 3.5 Handles 2,000+ LEDs without noticeable lag.
+
+### 4. Live preview
+- 4.1 Connect to a controller by host and port via the HTTP JSON API.
+- 4.2 When enabled, color each segment on the controller with its editor color; unassigned LEDs dim.
+- 4.3 Recently moved LEDs' segment blinks at full brightness for about 3 seconds, then reverts to static.
+- 4.4 Preview updates within about 1 second of a change (300 ms debounce). Toggleable.
+- 4.5 Preview colors by range, so the ledmap must already be uploaded and active on the controller.
+
+### 5. Export and upload
+- 5.1 `ledmap<N>.json` = `{"map":[...]}`: segments in user order, LEDs ascending by physical index within a segment, unassigned LEDs last. Array position is the logical index; value is the physical LED.
+- 5.2 Segment config `{"seg":[...]}` with contiguous `start`/`stop`/`len`/`n`, plus a final "Unused" segment when LEDs are unassigned.
+- 5.3 Preset JSON containing `ledmap: N` and the segment array, in a user-chosen preset slot.
+- 5.4 Download each of the above, plus the project file.
+- 5.5 Push to the controller: upload `/ledmap<N>.json` via `POST /edit`; apply via `POST /json/state` (`{"ledmap":N}` then `{"seg":[...]}`); save preset via `POST /json/presets`.
+- 5.6 Show a success or error toast after each action.
+
+### 6. Usability and delivery
+- 6.1 Runs entirely in the browser. Ships as one self-contained `dist/index.html` that opens from `file://` or any static host.
+- 6.2 Three regions: segments (left), LED canvas (center), connection and export (right).
+- 6.3 Assigned versus total count visible; unassigned LEDs are allowed.
+- 6.4 Desktop browsers, latest versions. Mobile not targeted.
+
+### 7. WLED compatibility
+- 7.1 Targets current stable WLED (0.15.x) JSON API.
+- 7.2 Controller must have CORS enabled for browser access.
+
+## Out of scope
+Physical or 2D layout, multiple controllers, effect configuration, mobile UI, cloud sync.
