@@ -52,7 +52,7 @@ Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A se
 
 ### 7. WLED compatibility
 - 7.1 Targets current stable WLED (0.15.x) JSON API.
-- 7.2 Controller must have CORS enabled for browser access.
+- 7.2 The controller must send CORS headers permitting browser access. WLED 16.1.0 does by default (no setting exists), including to `file://` pages (origin `null`) for the JSON API. Uploads from `file://` are rejected with 403.
 
 ## Out of scope
 Physical or 2D layout, multiple controllers, effect configuration, mobile UI, cloud sync.

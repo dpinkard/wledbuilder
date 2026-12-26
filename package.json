@@ -2,6 +2,16 @@
   "name": "wledbuilder",
   "private": true,
   "version": "0.1.0",
+  "description": "Browser app for building WLED ledmaps and segments by assigning physical LEDs to named groups",
+  "license": "MIT",
+  "author": "Dan Pinkard",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dpinkard/wledbuilder.git"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

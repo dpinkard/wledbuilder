@@ -68,10 +68,12 @@
     </div>
 
     <details class="text-xs text-gray-600">
-      <summary class="cursor-pointer hover:text-gray-400">CORS setup help</summary>
+      <summary class="cursor-pointer hover:text-gray-400">Connection help</summary>
       <p class="mt-1 text-gray-500 leading-relaxed">
-        Enable CORS in WLED: <strong class="text-gray-400">Config → WiFi → CORS domain</strong>.
-        Set it to <code class="text-orange-400">*</code> or your app's origin.
+        Use the controller's IP address and make sure this computer is on the same network.
+        WLED 16 already allows requests from web pages. If it still won't connect, check that
+        the controller's responses include <code class="text-orange-400">Access-Control-Allow-Origin</code>,
+        and note that a page served over https cannot call an http controller.
       </p>
     </details>
   </div>
