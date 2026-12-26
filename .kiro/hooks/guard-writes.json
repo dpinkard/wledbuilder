@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Block writes outside workspace",
+      "trigger": "PreToolUse",
+      "description": "Blocks file write/delete tools when the target path is outside the workspace or /tmp scratch directories.",
+      "matcher": "^(fs_write|str_replace|fs_append|delete_file)$",
+      "action": {
+        "type": "command",
+        "command": "node /Users/danp/code/wledbuilder/.kiro/hooks/guard-writes.mjs",
+        "timeout": 10
+      }
+    }
+  ]
+}
