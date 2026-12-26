@@ -45,12 +45,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useConnectionStore } from '@/stores/connection'
+import { useProjectStore } from '@/stores/project'
 import { useExport } from '@/composables/useExport'
 import { useFileIO } from '@/composables/useFileIO'
 import { useWledApi } from '@/composables/useWledApi'
 import { useToast } from '@/composables/useToast'
 
 const conn = useConnectionStore()
+const project = useProjectStore()
 const exporter = useExport()
 const fileIO = useFileIO()
 const api = useWledApi()
@@ -93,7 +95,7 @@ async function applySegments() {
   try {
     // Select the map first so segment ranges refer to the remapped strip
     await api.applySegments({ ledmap: ledmapSlot.value })
-    await api.applySegments({ seg: exporter.generateSegmentConfig() })
+    await api.replaceSegments(exporter.generateSegmentConfig())
     toast.success(`Ledmap ${ledmapSlot.value} selected and segments applied`)
   } catch (e: unknown) {
     toast.error(`Apply failed: ${e instanceof Error ? e.message : String(e)}`)
@@ -102,7 +104,10 @@ async function applySegments() {
 
 async function savePreset() {
   try {
-    await api.savePreset(exporter.generatePreset(presetSlot.value, ledmapSlot.value))
+    // WLED saves its current state, so apply the layout first
+    await api.applySegments({ ledmap: ledmapSlot.value })
+    await api.replaceSegments(exporter.generateSegmentConfig())
+    await api.savePreset(presetSlot.value, project.name, ledmapSlot.value)
     toast.success(`Preset ${presetSlot.value} saved to WLED`)
   } catch (e: unknown) {
     toast.error(`Preset save failed: ${e instanceof Error ? e.message : String(e)}`)
