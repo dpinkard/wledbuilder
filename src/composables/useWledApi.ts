@@ -67,6 +67,13 @@ export function useWledApi() {
       method: 'POST',
       body: form,
     })
+    if (res.status === 403 && location.protocol === 'file:') {
+      // WLED 16 rejects file uploads whose Origin is "null" (pages opened from disk).
+      throw new Error(
+        'Upload blocked (403): WLED rejects uploads from a page opened from disk. ' +
+        'Serve the app over http (npm run dev) or download the ledmap and upload it at http://<controller>/edit.',
+      )
+    }
     if (!res.ok) throw new Error(`Upload failed ${res.status}: ${res.statusText}`)
   }
 

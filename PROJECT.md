@@ -30,6 +30,7 @@ npm run build      # produces dist/index.html
 - Set the **ledmap slot** (saved as `/ledmap<N>.json`; slot 0 is applied at boot) and **preset slot**.
 - Downloads: `ledmap<N>.json`, `segments.json`, `preset.json`, project file.
 - Push: **Upload ledmap** (to `/upload`), **Apply segments** (selects the ledmap, then sets segments), **Save preset**.
+- **Uploading the ledmap needs an `http://` origin.** Tested on WLED 16.1.0: it answers 403 to uploads from a page opened from disk (`file://`), while the JSON API (connect, apply segments, save preset) works from either. To use **Upload ledmap**, run `npm run dev` (or any static server). From `file://`, download the ledmap and upload it at `http://<controller>/edit`.
 - Upload the ledmap before using **Live Preview**. Preview colors segments by range, so it only lands on the right LEDs once the map is active. Moved LEDs' segment blinks for about 3 seconds.
 
 ## Notes
