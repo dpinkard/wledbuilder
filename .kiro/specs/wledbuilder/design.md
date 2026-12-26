@@ -10,7 +10,7 @@ Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, Pinia, Tailwind CSS
 
 ## Composables
 - `useExport`: `generateLedmap`, `generateLedmapFile`, `generateSegmentConfig`, `generatePreset(slot, ledmapSlot)`, `generateProjectFile`, `generatePreviewState`.
-- `useWledApi`: `testConnection`, `applyState`, `applySegments`, `savePreset`, `uploadLedmap(json, slot)`.
+- `useWledApi`: `testConnection`, `applyState`, `applySegments`, `replaceSegments`, `savePreset(slot, name, ledmap)`, `uploadLedmap(json, slot)`.
 - `useFileIO`: downloads, save/load project, ledmap import, file picker.
 - `useLivePreview`: debounced (300 ms) preview on LED changes, toggle, and expiry of the recently-moved highlight.
 - `useToast`: shared toast list.
@@ -37,10 +37,10 @@ Cursor starts at 0. Each non-empty segment gets `{id, start, stop, len, grp:1, s
 |---|---|---|---|
 | Connect | GET | `/json/info` | none |
 | Live preview | POST | `/json/state` | per-segment color, `fx:1` for recently moved |
-| Upload ledmap | POST | `/edit` | multipart, field `data`, filename `/ledmap<N>.json`, `{"map":[...]}` |
+| Upload ledmap | POST | `/upload` | multipart, field `data`, filename `/ledmap<N>.json`, `{"map":[...]}` |
 | Select ledmap | POST | `/json/state` | `{"ledmap":N}` |
-| Apply segments | POST | `/json/state` | `{"seg":[...]}` (after selecting ledmap) |
-| Save preset | POST | `/json/presets` | `{"<slot>": {n, on, bri, ledmap, seg}}` |
+| Apply segments | GET + POST | `/json/state` | read current segments, then `{"seg":[...]}` plus `{id, stop:0}` for any extra ids, so the controller ends with exactly our list (after selecting ledmap) |
+| Save preset | POST | `/json/state` | apply ledmap and segments first, then `{"psave":slot, "n":name, "ib":true, "sb":true, "ledmap":N}`; WLED saves its current state |
 
 ## Project file
 ```json

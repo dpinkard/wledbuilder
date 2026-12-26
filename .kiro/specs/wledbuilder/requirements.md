@@ -40,7 +40,7 @@ Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A se
 - 5.2 Segment config `{"seg":[...]}` with contiguous `start`/`stop`/`len`/`n`, plus a final "Unused" segment when LEDs are unassigned.
 - 5.3 Preset JSON containing `ledmap: N` and the segment array, in a user-chosen preset slot.
 - 5.4 Download each of the above, plus the project file.
-- 5.5 Push to the controller: upload `/ledmap<N>.json` via `POST /edit`; apply via `POST /json/state` (`{"ledmap":N}` then `{"seg":[...]}`); save preset via `POST /json/presets`.
+- 5.5 Push to the controller: upload `/ledmap<N>.json` via `POST /upload`; apply via `POST /json/state` (`{"ledmap":N}`, then the segment list, removing any leftover segments on the controller); save preset by applying the layout and then sending `psave` via `POST /json/state`.
 - 5.6 Show a success or error toast after each action.
 
 ### 6. Usability and delivery
