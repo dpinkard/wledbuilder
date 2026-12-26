@@ -9,4 +9,5 @@
 - [x] 7. WLED: connection card, upload/apply/save, live preview with blink revert
 - [x] 8. Polish: toasts, empty states, contrast text, undo/redo keys, single-file build verified from `file://`
 - [x] 9. Verified in browser against a fake WLED server (requests, bodies, order)
-- [ ] 10. Verify against a real WLED controller
+- [x] 10. Verify against a real WLED controller (WLED 16.1.0: upload, apply, preset save; upload needs an http origin)
+- [x] 11. Import existing segments, presets and ledmaps from the connected controller

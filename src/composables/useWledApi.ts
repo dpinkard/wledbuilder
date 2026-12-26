@@ -1,5 +1,14 @@
 import { useConnectionStore } from '@/stores/connection'
 import type { WledSegmentConfig, WledStatePayload } from '@/types'
+import type { RemoteSegment } from '@/utils/controllerImport'
+
+/** What we read from a controller for the import dialog. */
+export interface ControllerSnapshot {
+  info: { name: string; ver: string; leds: { count: number } }
+  state: { ledmap?: number; seg?: RemoteSegment[] }
+  presets: Record<string, any>
+  maps: { slot: number; map: number[] }[]
+}
 
 export function useWledApi() {
   const conn = useConnectionStore()
@@ -77,7 +86,65 @@ export function useWledApi() {
     if (!res.ok) throw new Error(`Upload failed ${res.status}: ${res.statusText}`)
   }
 
+  /** Fetch one ledmap file; slot 0 is /ledmap.json (or /ledmap0.json). Null if absent. */
+  async function fetchLedmap(slot: number): Promise<number[] | null> {
+    const paths = slot === 0 ? ['/ledmap.json', '/ledmap0.json'] : [`/ledmap${slot}.json`]
+    for (const path of paths) {
+      try {
+        const res = await fetch(`${conn.baseUrl()}${path}`)
+        if (!res.ok) continue
+        const json = await res.json()
+        const map = Array.isArray(json) ? json : json?.map
+        if (Array.isArray(map)) return map as number[]
+      } catch {
+        // missing file, or not JSON: treat as absent
+      }
+    }
+    return null
+  }
+
+  /**
+   * Ledmap slots that exist, from the controller's file listing. Null when the
+   * listing is unavailable, so the caller can probe each slot instead.
+   */
+  async function listLedmapSlots(): Promise<number[] | null> {
+    try {
+      const files = (await get('/edit?list=/')) as { name: string }[]
+      const slots = files
+        .map(f => /^\/?ledmap(\d?)\.json$/.exec(f.name))
+        .filter((m): m is RegExpExecArray => m !== null)
+        .map(m => (m[1] === '' ? 0 : Number(m[1])))
+      return [...new Set(slots)].sort((a, b) => a - b)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Read everything the importer needs: device info, live state, stored
+   * presets and every ledmap file in slots 0-9.
+   */
+  async function readController(): Promise<ControllerSnapshot> {
+    const [info, state] = await Promise.all([
+      get('/json/info') as Promise<ControllerSnapshot['info']>,
+      get('/json/state') as Promise<ControllerSnapshot['state']>,
+    ])
+    let presets: Record<string, any> = {}
+    try {
+      presets = (await get('/presets.json')) as Record<string, any>
+    } catch {
+      // presets are optional for the import
+    }
+    const slots = (await listLedmapSlots()) ?? Array.from({ length: 10 }, (_, i) => i)
+    const found = await Promise.all(
+      slots.map(async slot => ({ slot, map: await fetchLedmap(slot) })),
+    )
+    const maps = found.filter((m): m is { slot: number; map: number[] } => m.map !== null)
+    return { info, state, presets, maps }
+  }
+
   return {
+    readController,
     testConnection,
     applyState,
     applySegments,
