@@ -24,7 +24,7 @@ downloadName(base: string, opts: { host: string; port: number; now: Date }): str
 
 ## Wiring
 
-`useFileIO.downloadFile(filename, …)` is the single place every download goes through. It builds the final name with `downloadName(filename, { host, port, now: new Date() })` from the connection store and returns it, so callers can show it in their toast. Callers keep passing today's names, so the four downloads change in one place. `saveProject` and the four Export panel buttons use the returned name in their success messages.
+`useFileIO.downloadFile(filename, …)` is the single place every download goes through. It builds the final name with `downloadName(filename, { host, port, now: new Date() })` from the connection store and returns it, so callers can show it in their toast. Callers keep passing today's names, so the four downloads change in one place. `saveProject` returns the name `downloadFile` gave it, so all three ways of saving a project (the Export panel's **project file** button, the top bar **Save**, and Ctrl/Cmd+S) can show it. Those, and the three other Export panel downloads, use the returned name in their success messages.
 
 Load is unaffected: it checks the `.wledbuilder.json` ending, which the base name keeps. Uploads to the controller don't go through `downloadFile`, so `/ledmapN.json` is unchanged.
 
