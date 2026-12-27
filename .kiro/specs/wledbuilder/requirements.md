@@ -35,6 +35,7 @@ Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A se
 - 4.3 Recently moved LEDs' segment blinks at full brightness for about 3 seconds, then reverts to static.
 - 4.4 Preview updates within about 1 second of a change (300 ms debounce). Toggleable.
 - 4.5 Preview colors by range, so the ledmap must already be uploaded and active on the controller.
+- 4.6 With a controller connected, clicking an LED blinks that physical LED on the strip for about 1.6 seconds (toggleable, on by default). The LED is located through the ledmap that is active on the controller, whatever the current project says. An LED the map doesn't include can't be lit, and the user is told. Existing segments must not be modified. The clicked tile also pulses on screen.
 
 ### 5. Export and upload
 - 5.1 `ledmap<N>.json` = `{"map":[...]}`: segments in user order, LEDs ascending by physical index within a segment, unassigned LEDs last. Array position is the logical index; value is the physical LED.

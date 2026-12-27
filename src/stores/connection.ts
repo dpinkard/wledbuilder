@@ -8,6 +8,7 @@ export const useConnectionStore = defineStore('connection', () => {
   const status = ref<ConnectionStatus>('disconnected')
   const errorMessage = ref('')
   const livePreviewEnabled = ref(false)
+  const flashOnClick = ref(true)
 
   function isConnected() { return status.value === 'connected' }
 
@@ -38,6 +39,7 @@ export const useConnectionStore = defineStore('connection', () => {
     status,
     errorMessage,
     livePreviewEnabled,
+    flashOnClick,
     isConnected,
     setHost,
     setPort,
