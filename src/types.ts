@@ -20,6 +20,8 @@ export interface WledSegmentConfig {
   n?: string
   col?: [number, number, number][]
   fx?: number
+  sx?: number
+  ix?: number
   on?: boolean
   bri?: number
 }

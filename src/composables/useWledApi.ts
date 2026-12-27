@@ -10,6 +10,11 @@ export interface ControllerSnapshot {
   maps: { slot: number; map: number[] }[]
 }
 
+// Shared across callers: "<baseUrl>|<slot>" -> ledmap (null = no such file)
+const ledmapCache = new Map<string, number[] | null>()
+// Highest segment count each controller allows, from /json/info
+const maxSegments = new Map<string, number>()
+
 export function useWledApi() {
   const conn = useConnectionStore()
 
@@ -30,7 +35,16 @@ export function useWledApi() {
   }
 
   async function testConnection(): Promise<{ name: string; ver: string }> {
-    return await get('/json/info') as { name: string; ver: string }
+    const info = await get('/json/info') as { name: string; ver: string; leds?: { maxseg?: number } }
+    // A fresh connection: forget anything cached about earlier files
+    ledmapCache.clear()
+    if (info.leds?.maxseg) maxSegments.set(conn.baseUrl(), info.leds.maxseg)
+    return info
+  }
+
+  /** How many segments this controller allows (32 if it didn't say). */
+  function maxSegmentCount(): number {
+    return maxSegments.get(conn.baseUrl()) ?? 32
   }
 
   async function applyState(state: WledStatePayload): Promise<void> {
@@ -84,6 +98,25 @@ export function useWledApi() {
       )
     }
     if (!res.ok) throw new Error(`Upload failed ${res.status}: ${res.statusText}`)
+    ledmapCache.clear() // the file on the controller just changed
+  }
+
+  /** Live state fields the LED flash needs. */
+  async function readState(): Promise<{ ledmap?: number; seg?: { id: number; n?: string }[] }> {
+    return (await get('/json/state')) as { ledmap?: number; seg?: { id: number; n?: string }[] }
+  }
+
+  /**
+   * The ledmap file for a slot, cached per controller so repeated flashes
+   * don't re-download it. Missing files are cached too, which avoids a 404
+   * on every click. The cache is cleared on connect and after an upload.
+   */
+  async function activeLedmap(slot: number): Promise<number[] | null> {
+    const key = `${conn.baseUrl()}|${slot}`
+    if (ledmapCache.has(key)) return ledmapCache.get(key) ?? null
+    const map = await fetchLedmap(slot)
+    ledmapCache.set(key, map)
+    return map
   }
 
   /** Fetch one ledmap file; slot 0 is /ledmap.json (or /ledmap0.json). Null if absent. */
@@ -145,6 +178,9 @@ export function useWledApi() {
 
   return {
     readController,
+    readState,
+    activeLedmap,
+    maxSegmentCount,
     testConnection,
     applyState,
     applySegments,

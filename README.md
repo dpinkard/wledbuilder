@@ -21,6 +21,7 @@ The fix is a **ledmap**: a list that reorders the strip so all the red LEDs sit 
 - Undo and redo, drag to reorder segments, and a counter showing how many LEDs are still unassigned.
 - **Import from controller:** read the live segments, any preset, and any ledmap from a WLED device and rebuild the project from them.
 - **Live preview:** light each segment on the real strip in its editor color. The segment you just edited blinks.
+- **Flash on click:** click any LED in the editor and it blinks on the real strip, so you can find it.
 - Export `ledmapN.json`, a segment list, and a preset. Push them straight to the controller or download them.
 - Save and reload your work as a `.wledbuilder.json` project file.
 - Ships as a single self-contained `index.html`.
@@ -80,6 +81,7 @@ Read this before pointing the app at a controller that runs something you care a
 |---|---|
 | Connect, Import from controller | Reads only. Nothing changes. |
 | Live Preview | Replaces segment colors and effects while it's on. A running playlist keeps running and may overwrite it. |
+| Flash on click | Adds a temporary one-LED segment named `wledbuilder-flash` for about 1.6 seconds, then removes it. Your own segments aren't modified. The strip must be on. |
 | Upload ledmap | Writes `/ledmapN.json`. Overwrites that file if it exists. |
 | Apply segments | Selects the ledmap, then **replaces the entire segment list**. Segments not in your project are removed. |
 | Save preset | Applies the layout, then saves the controller's current state to the chosen preset slot. **Overwrites** that slot. |
@@ -115,6 +117,7 @@ A ledmap together with a segment list says exactly which physical LED sits in wh
 | Recolor a segment | Click its color swatch |
 | Reorder segments | Drag them in the left panel |
 | Show one segment, or only unassigned LEDs | Use the filter dropdown in the toolbar |
+| Find an LED on the strip | Click it while connected. It blinks on the controller. Turn this off with **Flash LED on click** in the connection panel. |
 
 **Segment order matters.** The ledmap lists segments in the order shown in the left panel, and LEDs inside a segment keep their physical order. LEDs you never assign go last, in an automatic segment named `Unused`.
 

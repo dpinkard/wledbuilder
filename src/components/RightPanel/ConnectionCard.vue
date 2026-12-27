@@ -67,6 +67,22 @@
       </button>
     </div>
 
+    <!-- Flash the clicked LED on the strip -->
+    <div class="flex items-center justify-between">
+      <span class="text-xs text-gray-400" title="Blink the LED you click on the real strip so you can find it">Flash LED on click</span>
+      <button
+        :disabled="conn.status !== 'connected'"
+        class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-30"
+        :class="conn.flashOnClick ? 'bg-orange-600' : 'bg-gray-700'"
+        @click="conn.flashOnClick = !conn.flashOnClick"
+      >
+        <span
+          class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform"
+          :class="conn.flashOnClick ? 'translate-x-4' : 'translate-x-1'"
+        />
+      </button>
+    </div>
+
     <details class="text-xs text-gray-600">
       <summary class="cursor-pointer hover:text-gray-400">Connection help</summary>
       <p class="mt-1 text-gray-500 leading-relaxed">

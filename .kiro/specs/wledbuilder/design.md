@@ -14,6 +14,7 @@ Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, Pinia, Tailwind CSS
 - `useFileIO`: downloads, save/load project, ledmap import, file picker.
 - `utils/controllerImport`: pure functions. `buildProjectFile({name, ledCount, map, segments})` turns remote segments plus an optional ledmap into a project file (logical position i shows physical LED `map[i]`; `-1` slots and out-of-range entries are skipped; later segments win on overlap; "Unused" is left unassigned). `presetSources(presets)` lists presets that contain real segments. It uses `.ts` import specifiers so Node can run it directly in tests.
 - `useWledApi.readController`: reads `/json/info`, `/json/state`, `/presets.json`, the file list from `/edit?list=/` (falls back to probing slots 0-9), and each `ledmap*.json`. GET only.
+- `useLedFlash` + `utils/ledPosition`: flash one physical LED. WLED's per-LED control (`seg.i`) freezes the segment it touches, so instead we add a temporary one-LED segment named `wledbuilder-flash` (Blink effect, highest free id, drawn on top) and remove it after about 1.6 s. The position is `map.indexOf(physical)` in the ledmap active on the controller (read from `/json/state` and the cached ledmap file), or the physical index when no map exists. A newer click moves the same segment. A leftover segment with that name is reused. The ledmap cache lives in `useWledApi` and is cleared on connect and after an upload.
 - `useLivePreview`: debounced (300 ms) preview on LED changes, toggle, and expiry of the recently-moved highlight.
 - `useToast`: shared toast list.
 

@@ -11,3 +11,4 @@
 - [x] 9. Verified in browser against a fake WLED server (requests, bodies, order)
 - [x] 10. Verify against a real WLED controller (WLED 16.1.0: upload, apply, preset save; upload needs an http origin)
 - [x] 11. Import existing segments, presets and ledmaps from the connected controller
+- [x] 12. Flash an LED on the strip when it is clicked (tested against a fake controller; not yet on hardware)
