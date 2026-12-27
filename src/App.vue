@@ -84,8 +84,7 @@ function onSave() {
     toast.error('Nothing to save — create a project first')
     return
   }
-  fileIO.saveProject()
-  toast.success('Project saved')
+  toast.success(`Saved ${fileIO.saveProject()}`)
 }
 
 // ── Keyboard shortcuts ────────────────────────────────────────

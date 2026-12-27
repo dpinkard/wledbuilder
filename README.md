@@ -48,7 +48,7 @@ npm run build
 
 This produces `dist/index.html`, a single file with everything inlined. Open it by double-clicking, copy it to a USB stick, or host it anywhere static.
 
-> **Note:** a page opened from disk (`file://`) can do everything except **upload a ledmap** to the controller. WLED 16 rejects uploads from `file://` pages. Use `npm run dev` or `npm run preview` for that step, or download the file and upload it yourself. See [Connecting to a controller](#connecting-to-a-controller).
+> **Note:** a page opened from disk (`file://`) can do everything except **upload a ledmap** to the controller. WLED 16 rejects uploads from `file://` pages. Use `npm run dev` or `npm run preview` for that step, or download the file, rename it to `ledmapN.json`, and upload it yourself. See [Connecting to a controller](#connecting-to-a-controller).
 
 ## Example: a candy cane
 
@@ -71,7 +71,7 @@ Enter the controller's IP address and click **Connect**.
 
 **No CORS setup was needed on WLED 16.1.0.** The page talks to the controller directly from your browser, and that version already answers with permissive `Access-Control-Allow-Origin` headers, even to a page opened from disk. If connecting fails on an older version or a custom build, check that the controller's responses include that header, that the IP is right, and that you aren't serving the app over `https` (browsers block an `https` page from calling an `http` controller).
 
-**Uploading a ledmap needs an `http://` page.** WLED 16.1.0 answers `403` to file uploads from a page opened from disk, while everything else works. If you run the single file from disk, the app tells you this when the upload fails. Run `npm run dev` or `npm run preview`, or download `ledmapN.json` and upload it at `http://<controller>/edit`.
+**Uploading a ledmap needs an `http://` page.** WLED 16.1.0 answers `403` to file uploads from a page opened from disk, while everything else works. If you run the single file from disk, the app tells you this when the upload fails. Run `npm run dev` or `npm run preview`, or download the ledmap, rename it to `ledmapN.json` (see [What it exports](#what-it-exports)), and upload it at `http://<controller>/edit`.
 
 **Tested against WLED 16.1.0** on an ESP32. The JSON API calls used are long-standing, but older versions haven't been tested.
 
@@ -148,6 +148,10 @@ Clicking a tile selects that LED in the main grid too, and flashes it when you'r
 **Unassigned LEDs are written as `-1`.** WLED treats `-1` in a map as "no pixel here", so one `-1` is added at the end of the map for each LED you never assigned. Those LEDs are never referenced, so they stay dark once the map is active (and the flash-on-click can't find them). The map keeps one slot per LED, and the trailing slots are covered by an automatic segment named `Unused`. Assign every LED you want to use. The app won't upload a map with nothing assigned, since that would turn the whole strip off.
 
 ## What it exports
+
+Downloaded files are named `<controller>_<timestamp>_<file>`, for example `192.168.40.13_20261227-083856_ledmap1.json`. `<controller>` is the address in the connection panel (an IP address or hostname, with the port if it isn't 80) and is left out when no address is entered. `<timestamp>` is the local time of the download, as `YYYYMMDD-HHMMSS`, so downloads sort in time order and never overwrite each other.
+
+**Rename a downloaded ledmap before uploading it by hand.** WLED only loads ledmaps named `ledmap.json` or `ledmapN.json`, so `192.168.40.13_20261227-083856_ledmap1.json` must become `ledmap1.json` before you upload it at `http://<controller>/edit`. The **Upload ledmap** button doesn't need this: it always writes the WLED name.
 
 | File | Contents |
 |---|---|
