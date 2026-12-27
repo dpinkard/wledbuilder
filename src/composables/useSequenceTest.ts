@@ -56,7 +56,7 @@ export function useSequenceTest() {
       for (const step of planSweep(project.mapStartOf(segmentId), length)) {
         if (cancelled) break
         const began = Date.now()
-        if (!(await temp.show(step.start, step.stop, FLASH_LOOK))) {
+        if (!(await temp.show('sweep', step.start, step.stop, FLASH_LOOK))) {
           toast.error('No free segment slot on the controller to sweep with.')
           break
         }
@@ -66,7 +66,7 @@ export function useSequenceTest() {
     } catch (e: unknown) {
       toast.error(`Order test failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
-      await temp.remove()
+      await temp.remove('sweep')
       temp.sweeping.value = false
       running.value = false
     }

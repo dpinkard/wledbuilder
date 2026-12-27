@@ -23,7 +23,7 @@ export function useLedFlash() {
 
   async function removeTemp() {
     if (timer) { clearTimeout(timer); timer = null }
-    await temp.remove()
+    await temp.remove('flash')
   }
 
   async function flashLed(physical: number): Promise<void> {
@@ -42,7 +42,7 @@ export function useLedFlash() {
         return
       }
 
-      const shown = await temp.show(position, position + 1, { fx: 1, sx: 230, ix: 128 }, state) // Blink
+      const shown = await temp.show('flash', position, position + 1, { fx: 1, sx: 230, ix: 128 }, state) // Blink
       if (!shown) {
         toast.error('No free segment slot on the controller to flash with.')
         return
