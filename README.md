@@ -29,7 +29,7 @@ The fix is a **ledmap**: a list that reorders the strip so all the red LEDs sit 
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org/) 20.19 or newer (or 22.12+).
+You need [Node.js](https://nodejs.org/) 22.12 or newer (an even-numbered release: 22, 24, 26 and so on). The test runner, Vitest, requires it.
 
 ```sh
 git clone https://github.com/dpinkard/wledbuilder.git
