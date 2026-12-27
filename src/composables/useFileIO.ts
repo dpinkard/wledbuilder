@@ -1,6 +1,7 @@
 import { useProjectStore } from '@/stores/project'
 import { useExport } from './useExport'
 import type { ProjectFile, Segment } from '@/types'
+import { checkProjectVersion, savedSequences } from '@/utils/projectFile'
 
 export function useFileIO() {
   const project = useProjectStore()
@@ -38,6 +39,8 @@ export function useFileIO() {
         project.leds[ledIndex].segmentId = segs[segIdx].id
       }
     })
+    // Version 1 files have no sequences, so every segment starts in physical order
+    project.rebuildSequences(savedSequences(data))
 
     project.isDirty = false
   }
@@ -45,7 +48,7 @@ export function useFileIO() {
   async function loadProjectFile(file: File): Promise<void> {
     const text = await file.text()
     const data: ProjectFile = JSON.parse(text)
-    if (data.version !== 1) throw new Error('Unsupported project file version')
+    checkProjectVersion(data?.version)
     loadProjectFromData(data)
   }
 

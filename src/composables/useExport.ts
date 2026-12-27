@@ -1,22 +1,13 @@
 import { useProjectStore } from '@/stores/project'
 import type { WledSegmentConfig, WledStatePayload, ProjectFile } from '@/types'
+import { PROJECT_FILE_VERSION } from '@/utils/projectFile'
 
 export function useExport() {
   const project = useProjectStore()
 
+  /** The ledmap: each segment's sequence in segment order, then -1 per unassigned LED. */
   function generateLedmap(): number[] {
-    const result: number[] = []
-    for (const seg of project.sortedSegments) {
-      project.leds
-        .filter(l => l.segmentId === seg.id)
-        .sort((a, b) => a.index - b.index)
-        .forEach(l => result.push(l.index))
-    }
-    // Unassigned LEDs become -1, WLED's "no pixel here" entry. They go last, one per
-    // unassigned LED, so the map keeps one slot per LED and segments stay contiguous.
-    // Those LEDs are never referenced, so they are never lit.
-    for (let i = 0; i < project.unassignedCount; i++) result.push(-1)
-    return result
+    return project.ledmap()
   }
 
   /** WLED ledmap file contents: {"map":[...]} */
@@ -81,11 +72,12 @@ export function useExport() {
     )
 
     return {
-      version: 1,
+      version: PROJECT_FILE_VERSION,
       name: project.name,
       ledCount: project.ledCount,
       segments: [...project.sortedSegments],
       leds: compactLeds,
+      sequences: project.sortedSegments.map(s => project.sequenceOf(s.id)),
     }
   }
 

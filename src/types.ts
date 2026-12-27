@@ -36,10 +36,12 @@ export interface WledStatePayload {
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
 export interface ProjectFile {
-  version: number
+  version: number // 1: assignments only. 2: also each segment's sequence
   name: string
   ledCount: number
   segments: Segment[]
   // compact: index = led physical index, value = index into segments[] or null
   leds: (number | null)[]
+  // version 2: sequences[k] lists segments[k]'s physical LEDs in ledmap order
+  sequences?: number[][]
 }
