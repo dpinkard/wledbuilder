@@ -2,62 +2,91 @@
 
 ## Approach
 
-Keep `Led.segmentId` as the source of truth for **membership**, and add a separate, optional **sequence** per segment for **order**. A segment with no stored sequence is in default order (ascending), which is exactly today's behavior. That makes every existing project and every existing export unchanged.
+Every segment owns an explicit, ordered **sequence** of physical LEDs, stored in the project next to the assignments. That sequence is what gets written into the ledmap. `Led.segmentId` still says which segment an LED belongs to (membership); the sequence says where it sits (order). The two are updated together, in the same undo step.
 
 ```
 membership:  leds[i].segmentId          (existing)
-order:       sequences[segmentId]       (new, only for segments in custom order)
+order:       sequences[segmentId]       (new: one ordered list per segment, always present)
 ```
 
-The sequence is always read through a function that reconciles it with the segment's current members, so it can never list a missing LED, omit a present one, or repeat one (requirement 3.6). Bad data from a hand-edited file or a missed code path is healed instead of crashing or losing an LED.
+Because new LEDs are placed by the rule "immediately after the existing member with the next lowest physical index", a segment in physical order stays in physical order as LEDs are added. Existing projects and exports are therefore unchanged, with no "custom order" special case anywhere in the code.
+
+## Placement rule
+
+`placeAdjacent(sequence, led)`:
+
+1. If `led` is already in the sequence, return it unchanged.
+2. If the sequence is empty, return `[led]`.
+3. Let `below` be the member with the greatest physical index that is less than `led`. If one exists, insert `led` immediately after it.
+4. Otherwise `led` is lower than every member. Insert it immediately before the member with the lowest physical index.
+
+`placeMany(sequence, leds)` applies `placeAdjacent` to the LEDs in ascending physical order, each against the sequence as it stands.
+
+Worked examples:
+
+| Sequence | Add | Result | Why |
+|---|---|---|---|
+| `[]` | `3, 4, 5` | `[3, 4, 5]` | Empty segment, ascending |
+| `[3, 4, 5]` | `6` | `[3, 4, 5, 6]` | After its next lowest, 5 |
+| `[3, 5]` | `4` | `[3, 4, 5]` | After 3 |
+| `[5, 6, 7]` | `3` | `[3, 5, 6, 7]` | Lower than all: before 5 |
+| `[3, 4, 5]` | `6, 7, 8` | `[3, 4, 5, 6, 7, 8]` | 6 after 5, then 7 after 6, then 8 after 7 |
+| `[9, 3, 6]` | `5` | `[9, 3, 5, 6]` | After 3 (next lowest), wherever 3 is |
+| `[7, 6, 5]` (reversed) | `8` | `[7, 8, 6, 5]` | After 7. Literal rule; see open question 1 |
+| `[7, 6, 5]` (reversed) | `4` | `[7, 6, 4, 5]` | Before 5. Literal rule; see open question 1 |
+
+The last two rows are the known weak spot. The user can fix them by dragging, and the requirement keeps the rule the user gave. Open question 1 in the requirements asks whether to add a direction-aware variant. If yes, only `placeAdjacent` changes.
 
 ## Data model
 
 ```ts
 // project store
-sequences: Record<string /* segmentId */, number[]>   // custom orders only
+sequences: Record<string /* segmentId */, number[]>   // one entry per segment, always
 
 // types.ts
 interface ProjectFile {
   version: 1 | 2
   ...existing fields
-  sequences?: (number[] | null)[]   // v2: aligned with segments[]; null = default order
+  sequences?: number[][]   // v2: aligned with segments[], the LEDs of each in order
 }
 ```
 
-`sequenceOf(segmentId)` returns the ordered physical indices for a segment:
+`sequenceOf(segmentId)` reads `sequences[segmentId]` through `reconcile` as a safety net, so a bad sequence from a hand-edited file or a missed code path is healed instead of crashing or losing an LED (requirements 3.7, 5.4):
 
 ```
-members = LEDs whose segmentId matches, ascending
-custom  = sequences[segmentId]
-if no custom: return members
-return [ ...custom.filter(p => p is in members), ...members not in custom ]
+reconcile(sequence, members):
+  kept    = sequence, keeping only members, dropping repeats
+  missing = members not in kept, ascending
+  return placeMany(kept, missing)
 ```
 
-Stale entries are pruned whenever membership changes (`assignLeds`, `unassignLeds`, `deleteSegment`), by rewriting each custom list through the same reconcile. Without that, an LED unassigned and later reassigned would jump back to its old position instead of the end (requirement 3.2).
+The store's own actions keep sequences consistent as they go, so `reconcile` normally changes nothing.
 
 ## Pure functions: `src/utils/sequence.ts`
 
-No Vue, no DOM, `.ts` import specifiers, so they run directly under Node, like `controllerImport.ts`.
+No Vue, no DOM, and `.ts` import specifiers so they run directly under Node, like `controllerImport.ts`.
 
 | Function | Purpose |
 |---|---|
-| `reconcile(custom, members)` | Heal a sequence against current members. Idempotent. |
-| `isAscending(seq)` | A sequence equal to default order is stored as "none". |
-| `moveBlock(seq, selected, to)` | Remove the selected LEDs (keeping their relative order) and insert them at index `to` of the remainder. Drag and Start/End use this. |
+| `placeAdjacent(seq, led)`, `placeMany(seq, leds)` | The placement rule above. |
+| `removeLeds(seq, leds)` | Remove LEDs, keeping the rest in order. |
+| `reconcile(seq, members)` | Heal a sequence against its members. Idempotent. |
+| `isPhysicalOrder(seq)` | Drives the informational label (1.3). |
+| `moveBlock(seq, selected, to)` | Remove the selected LEDs (keeping their relative order) and insert them at index `to` of the remainder. Drag and the Start/End buttons use this. |
 | `nudge(seq, selected, delta)` | Move the selected block earlier or later, clamped at the ends. Built on `moveBlock`. |
 | `reverse(seq)` | Reverse the whole sequence. |
 | `reverseRun(seq, selected)` | Reverse the selected LEDs in place. Returns `null` unless they are one contiguous run. |
+| `sortPhysical(seq)` | Ascending. Backs "Restore physical order". |
 | `buildMap(segmentsInOrder, sequenceOf, unassignedCount)` | The ledmap: each segment's sequence, then one `-1` per unassigned LED. |
 
-`generateLedmap()` in `useExport.ts` becomes a thin call to `buildMap`. With no custom sequences it produces the same array as today (requirement 4.3).
+`generateLedmap()` in `useExport.ts` becomes a thin call to `buildMap`.
 
 ## Store changes (`stores/project.ts`)
 
-- Add `sequences` and `sequenceOf(id)`.
-- Add actions, each wrapped in `pushUndo()` and setting `isDirty`: `moveInSequence(id, selected, to)`, `nudgeInSequence(id, selected, delta)`, `reverseSequence(id)`, `reverseRunInSequence(id, selected)`, `sortSequence(id)`. All route through a private `setSequence(id, seq)` that stores nothing when the result is ascending, so "Custom order" disappears by itself when the user puts things back.
-- Undo/redo snapshots grow from `segmentId[]` to `{ assignments, sequences }`. Restoring replaces both. Snapshot size stays small: custom lists are numbers, and the existing per-LED id strings dominate.
-- `initProject` and `loadProjectFromData` reset `sequences`.
+- Add `sequences` and `sequenceOf(id)`. `addSegment` creates an empty sequence. `initProject` and `loadProjectFromData` reset them.
+- `assignLeds(indices, segmentId)`: for each LED, remove it from the sequence of its old segment (if any), then `placeMany` the batch into the target. Unassigning removes only. `deleteSegment` drops the segment's sequence. All of it happens inside the existing single `pushUndo()` for the action.
+- New actions, each one undo step that sets `isDirty`: `moveInSequence(id, selected, to)`, `nudgeInSequence(id, selected, delta)`, `reverseSequence(id)`, `reverseRunInSequence(id, selected)`, `restorePhysicalOrder(id)`. They share a private `setSequence(id, seq)`.
+- Undo/redo snapshots grow from `segmentId[]` to `{ assignments, sequences }`, and restoring replaces both. Snapshot size stays small: the sequences are numbers, and the existing per-LED id strings dominate.
 
 ## Project file (version 2)
 
@@ -65,21 +94,20 @@ No Vue, no DOM, `.ts` import specifiers, so they run directly under Node, like `
 { "version": 2, "name": "...", "ledCount": 150,
   "segments": [ ... ],
   "leds": [0, 0, 1, null],
-  "sequences": [ [5, 4, 3, 2, 1, 0], null ] }
+  "sequences": [ [1, 0], [2] ] }
 ```
 
-- `sequences[k]` belongs to `segments[k]`. `null` means default order.
-- Writing: always version 2. Reading: version 1 loads with no sequences; version above 2 throws "This project was saved by a newer version of WLED Builder."
-- Reading a sequence passes it through `reconcile` (requirement 5.4).
+- `sequences[k]` belongs to `segments[k]` and lists that segment's physical LEDs in order.
+- Writing: always version 2. Reading: version 1 builds each sequence in physical order from `leds`. Version 2 reads `sequences` and passes each through `reconcile`. A version above 2 throws "This project was saved by a newer version of WLED Builder."
 - Older builds of the app reject version 2 with their existing "Unsupported project file version" error. That is acceptable for a pre-1.0 project, and the README notes it.
 
 ## Import (`utils/controllerImport.ts`)
 
-`buildProjectFile` already walks `map[start..stop)` for each segment. It currently records only the owner of each physical LED. It will also collect, per kept segment, the physical LEDs in the order the walk visits them, skipping `-1`, out-of-range entries, and LEDs a later overlapping segment took over. A segment whose list is ascending gets `null`. The result is returned as `file.sequences`, aligned with the final segment list (after empty segments are dropped and renumbered).
+`buildProjectFile` already walks `map[start..stop)` for each segment, recording only the owner of each physical LED. It will also collect, per kept segment, the LEDs in the order the walk visits them, skipping `-1`, out-of-range entries, and LEDs a later overlapping segment took over. Without a map the walk is `start..stop`, which is physical order. The lists are returned as `file.sequences`, aligned with the final segment list (after empty segments are dropped and renumbered).
 
-`ImportStats` gains `customOrder: number` (segments with a non-ascending sequence), shown in the import dialog (requirement 6.3).
+`ImportStats` gains `reordered: number`, the count of segments not in physical order, shown in the import dialog (requirement 6.3).
 
-WLED's per-segment `rev` flag is not read (requirement 6.4). It reverses how a segment is drawn, separate from the map, and mapping it into a sequence would change what the user sees in the app compared to the controller's own map.
+WLED's per-segment `rev` flag is not read (requirement 6.4). It reverses how a segment is drawn, separately from the map, and folding it into a sequence would make the app disagree with the controller's own map.
 
 ## UI
 
@@ -88,9 +116,9 @@ New component `SequencePanel.vue`, a collapsible panel under the LED grid in `Le
 ```
 ┌ LED grid (flex-1) ──────────────────────────────────────────┐
 │ ...                                                         │
-├ Sequence: Red · 82 LEDs · map positions 1-82 · Custom order [▾] ┤
+├ Sequence: Red · 82 LEDs · map positions 1-82 · Reordered [▾]┤
 │ [◀ Earlier][Later ▶][⇤ Start][End ⇥] [Reverse][Reverse sel.]│
-│ [Sort ascending][Test order]                                │
+│ [Restore physical order][Test order]                        │
 │ ① 7  ② 6  ③ 5  ④ 4  ⑤ 3  ⑥ 2 ...  (tiles, position + LED #)│
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -98,7 +126,7 @@ New component `SequencePanel.vue`, a collapsible panel under the LED grid in `Le
 - It follows `selection.activeSegmentId`. With no active segment, or a segment of fewer than 2 LEDs, it shows a short hint and the buttons are disabled.
 - `SequenceTile.vue` shows position and physical number. It shares the existing selection store, so selection stays in sync with the grid (1.4), and calls `flashLed` on click (1.5).
 - **Drag:** HTML5 drag, using the same approach as segment reordering in `SegmentPanel.vue`. If the dragged tile is selected, all selected tiles of this segment move as a block. Otherwise only that tile moves and becomes the selection. A drop marker shows the insertion point.
-- **Keyboard:** the sequence row is focusable. Alt+Left and Alt+Right nudge the selection. Reverse and Sort are buttons reachable by Tab (8.4).
+- **Keyboard:** the sequence row is focusable. Alt+Left and Alt+Right nudge the selection. Reverse and Restore are buttons reachable by Tab (8.4).
 - Selection can include LEDs from other segments. Operations act on the part of the selection that is in this sequence. If that part is empty, selection-based buttons are disabled.
 - 2,000 tiles render like the main grid does today (about 50 ms), so no virtualization is added (8.3). If a later measurement shows a problem, windowing is a contained change inside the panel.
 
@@ -107,11 +135,11 @@ New component `SequencePanel.vue`, a collapsible panel under the LED grid in `Le
 New `composables/useSequenceTest.ts`.
 
 1. **Check the map first.** Fetch the controller's active ledmap with `activeLedmap` and compare it to `generateLedmap()`. If it differs, tell the user to upload the ledmap first and stop. Otherwise the sweep would light the wrong LEDs.
-2. **Sweep.** Reuse the temporary one-LED segment from flash-on-click (`wledbuilder-flash`, Blink off, solid white). Step its `start` through the segment's logical range `[segStart, segStop)`. The segment's start is the sum of earlier segments' LED counts, the same value `generateSegmentConfig` uses.
+2. **Sweep.** Reuse the temporary one-LED segment from flash-on-click (`wledbuilder-flash`, solid white). Step its `start` through the segment's logical range `[segStart, segStop)`. The segment's start is the sum of earlier segments' LED counts, the same value `generateSegmentConfig` uses.
 3. **Pace.** About 8 steps per second. For long segments, advance by a stride of `ceil(length / 50)` so a sweep never takes more than about 7 seconds.
 4. **Stop and clean up.** A Stop button, leaving the page, or the end of the sweep removes the temporary segment. Starting a new sweep or a flash replaces the old one. The user's own segments are never modified.
 
-This reuses the temporary-segment mechanism and the id selection that `useLedFlash.ts` already has. The shared part (find or pick a free id, post, remove) should be extracted into one helper rather than copied.
+The shared part of this and `useLedFlash.ts` (find or pick a free id, post, remove) should be extracted into one helper rather than copied.
 
 ## Interactions with existing features
 
@@ -128,11 +156,12 @@ This reuses the temporary-segment mechanism and the id selection that `useLedFla
 
 All the logic worth testing is in pure functions, so the plan is Node-runnable tests, like the 200-run round trip used for import:
 
-- **Operations:** `moveBlock`, `nudge`, `reverse`, `reverseRun` preserve the set of LEDs and the relative order of unmoved ones. `reverse` twice is the identity. `reverseRun` returns `null` for a non-contiguous selection.
-- **Reconcile:** idempotent. Handles removed members, new members (appended ascending), and duplicates.
-- **Export parity:** with no custom orders, `buildMap` equals the current algorithm on random assignments.
-- **Round trip:** random assignments with random sequences go through map and segment export, then `buildProjectFile`, and come back with the same assignments and the same sequences (8.2). This includes `-1` entries and overlapping segments.
-- **Project file:** version 1 loads as default order. Version 2 round-trips. A corrupt sequence is repaired. A version 3 file is refused.
+- **Placement:** every row of the worked-examples table, plus: placing a batch gives the same result as placing its LEDs one by one in ascending order; placing never removes or reorders existing LEDs; a segment in physical order stays in physical order after any additions (3.8, 8.5).
+- **Operations:** `moveBlock`, `nudge`, `reverse`, `reverseRun` preserve the LED set and the relative order of unmoved ones. `reverse` twice is the identity. `reverseRun` returns `null` for a non-contiguous selection.
+- **Reconcile:** idempotent. Handles removed members, new members, and duplicates.
+- **Export parity:** for random projects that never reorder, `buildMap` equals the current algorithm (4.3).
+- **Round trip:** random assignments with random sequences go through map and segment export, then `buildProjectFile`, and come back with the same assignments and sequences (8.2). This includes `-1` entries and overlapping segments.
+- **Project file:** version 1 loads in physical order. Version 2 round-trips. A corrupt sequence is repaired. A version 3 file is refused.
 
 Browser checks against the demo and fake controllers cover the drag, keyboard and Test order flows.
 
