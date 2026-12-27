@@ -27,7 +27,7 @@ Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, Pinia, Tailwind CSS
 ```
 result = []
 for seg in segments (by order): result += physical indices of its LEDs, ascending
-result += physical indices of unassigned LEDs, ascending
+result += -1, once per unassigned LED   // WLED: "-1 in the map for gaps/blank/null LEDs"
 file = {"map": result}
 ```
 WLED reads the map as: logical position i shows physical LED `map[i]`. Segment ranges are then plain contiguous ranges over the logical strip.

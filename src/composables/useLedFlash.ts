@@ -49,7 +49,7 @@ export function useLedFlash() {
 
       const position = logicalPositionOf(map, physical)
       if (position === null) {
-        toast.info(`LED ${physical} isn't in the controller's active ledmap, so it can't be lit.`)
+        toast.info(`LED ${physical} isn't in the controller's active ledmap (unassigned LEDs are written as -1), so it can't be lit.`)
         return
       }
 

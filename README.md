@@ -119,13 +119,15 @@ A ledmap together with a segment list says exactly which physical LED sits in wh
 | Show one segment, or only unassigned LEDs | Use the filter dropdown in the toolbar |
 | Find an LED on the strip | Click it while connected. It blinks on the controller. Turn this off with **Flash LED on click** in the connection panel. |
 
-**Segment order matters.** The ledmap lists segments in the order shown in the left panel, and LEDs inside a segment keep their physical order. LEDs you never assign go last, in an automatic segment named `Unused`.
+**Segment order matters.** The ledmap lists segments in the order shown in the left panel, and LEDs inside a segment keep their physical order.
+
+**Unassigned LEDs are written as `-1`.** WLED treats `-1` in a map as "no pixel here", so one `-1` is added at the end of the map for each LED you never assigned. Those LEDs are never referenced, so they stay dark once the map is active (and the flash-on-click can't find them). The map keeps one slot per LED, and the trailing slots are covered by an automatic segment named `Unused`. Assign every LED you want to use. The app won't upload a map with nothing assigned, since that would turn the whole strip off.
 
 ## What it exports
 
 | File | Contents |
 |---|---|
-| `ledmapN.json` | `{"map":[...]}`. Position `i` is the logical (segment-order) index and the value is the physical LED shown there. |
+| `ledmapN.json` | `{"map":[...]}`. Position `i` is the logical (segment-order) index and the value is the physical LED shown there. Unassigned LEDs are `-1` entries at the end. |
 | `segments.json` | `{"seg":[...]}` with contiguous `start`, `stop`, `len` and `n` for each segment, plus `Unused`. |
 | `preset.json` | A preset in the slot you choose, with `ledmap` and the segment list. |
 | `<name>.wledbuilder.json` | Your project: LED count, segments, assignments and order. Load it to resume editing. |
