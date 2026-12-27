@@ -9,33 +9,47 @@ membership:  leds[i].segmentId          (existing)
 order:       sequences[segmentId]       (new: one ordered list per segment, always present)
 ```
 
-Because new LEDs are placed by the rule "immediately after the existing member with the next lowest physical index", a segment in physical order stays in physical order as LEDs are added. Existing projects and exports are therefore unchanged, with no "custom order" special case anywhere in the code.
+New LEDs are placed next to the existing member with the next lowest physical index, on the side that continues the sequence's direction. A segment in physical order therefore stays in physical order as LEDs are added, and a reversed one stays reversed. Existing projects and exports are unchanged, with no "custom order" special case anywhere in the code.
 
 ## Placement rule
 
 `placeAdjacent(sequence, led)`:
 
-1. If `led` is already in the sequence, return it unchanged.
-2. If the sequence is empty, return `[led]`.
-3. Let `below` be the member with the greatest physical index that is less than `led`. If one exists, insert `led` immediately after it.
-4. Otherwise `led` is lower than every member. Insert it immediately before the member with the lowest physical index.
+1. If `led` is already in the sequence, return it unchanged. If the sequence is empty, return `[led]`.
+2. **Anchor.** Take the member with the greatest physical index below `led` (the next lowest). If every member is higher, take the member with the lowest index.
+3. **Direction at the anchor.** Look at the anchor's neighbor in the sequence: the next one, or the previous one if the anchor is last. If the neighbor has a higher index than the anchor the sequence runs **upward** there, otherwise **downward**. A single member counts as upward.
+4. **Side.** Going upward, `led` goes immediately after the anchor if it is higher than the anchor and immediately before if lower. Going downward the sides swap. This continues the run in the direction it already has.
 
 `placeMany(sequence, leds)` applies `placeAdjacent` to the LEDs in ascending physical order, each against the sequence as it stands.
 
-Worked examples:
+```ts
+function directionAt(seq, i) {            // 'up' or 'down'
+  if (i + 1 < seq.length) return seq[i + 1] > seq[i] ? 'up' : 'down'
+  if (i > 0)              return seq[i] > seq[i - 1] ? 'up' : 'down'
+  return 'up'
+}
+```
+
+Worked examples (each one is a test):
 
 | Sequence | Add | Result | Why |
 |---|---|---|---|
 | `[]` | `3, 4, 5` | `[3, 4, 5]` | Empty segment, ascending |
-| `[3, 4, 5]` | `6` | `[3, 4, 5, 6]` | After its next lowest, 5 |
-| `[3, 5]` | `4` | `[3, 4, 5]` | After 3 |
-| `[5, 6, 7]` | `3` | `[3, 5, 6, 7]` | Lower than all: before 5 |
-| `[3, 4, 5]` | `6, 7, 8` | `[3, 4, 5, 6, 7, 8]` | 6 after 5, then 7 after 6, then 8 after 7 |
-| `[9, 3, 6]` | `5` | `[9, 3, 5, 6]` | After 3 (next lowest), wherever 3 is |
-| `[7, 6, 5]` (reversed) | `8` | `[7, 8, 6, 5]` | After 7. Literal rule; see open question 1 |
-| `[7, 6, 5]` (reversed) | `4` | `[7, 6, 4, 5]` | Before 5. Literal rule; see open question 1 |
+| `[5]` | `7` | `[5, 7]` | One member counts as upward: higher goes after |
+| `[5]` | `3, 4` | `[3, 4, 5]` | 3 goes before 5, then 4 goes after 3 |
+| `[3, 4, 5]` | `6` | `[3, 4, 5, 6]` | Anchor 5, upward, higher goes after |
+| `[3, 4, 5]` | `2` | `[2, 3, 4, 5]` | All higher, anchor 3, upward, lower goes before |
+| `[3, 5]` | `4` | `[3, 4, 5]` | Anchor 3, upward, goes after |
+| `[5, 6, 7]` | `3` | `[3, 5, 6, 7]` | Anchor 5, upward, lower goes before |
+| `[3, 4, 5]` | `6, 7, 8` | `[3, 4, 5, 6, 7, 8]` | Each follows the one before it |
+| `[9, 3, 6]` | `5` | `[9, 3, 5, 6]` | Anchor 3, wherever it sits; upward at 3 |
+| `[7, 6, 5]` | `8` | `[8, 7, 6, 5]` | Anchor 7, **downward**, higher goes before |
+| `[7, 6, 5]` | `4` | `[7, 6, 5, 4]` | Anchor 5, downward, lower goes after |
+| `[9, 7, 5]` | `6` | `[9, 7, 6, 5]` | Anchor 5, downward, higher goes before |
+| `[7, 6, 5]` | `8, 9` | `[9, 8, 7, 6, 5]` | 8 before 7, then 9 before 8 |
+| `[7, 6, 5]` | `3, 4` | `[7, 6, 5, 4, 3]` | 3 after 5, then 4 before 3 |
 
-The last two rows are the known weak spot. The user can fix them by dragging, and the requirement keeps the rule the user gave. Open question 1 in the requirements asks whether to add a direction-aware variant. If yes, only `placeAdjacent` changes.
+**Why it works:** in a sequence that is already ascending or descending, the anchor's neighbor always points the way the whole sequence runs, so the new LED lands in sorted position in that direction. The rule keeps ascending and descending sequences of two or more members ascending or descending after any additions (requirement 3.9). In a sequence the user has shuffled, the direction is read from just one neighbor and can point either way, so the result is valid but not guaranteed to look ordered. Reordering by drag fixes it.
 
 ## Data model
 
@@ -51,7 +65,7 @@ interface ProjectFile {
 }
 ```
 
-`sequenceOf(segmentId)` reads `sequences[segmentId]` through `reconcile` as a safety net, so a bad sequence from a hand-edited file or a missed code path is healed instead of crashing or losing an LED (requirements 3.7, 5.4):
+`sequenceOf(segmentId)` reads `sequences[segmentId]` through `reconcile` as a safety net, so a bad sequence from a hand-edited file or a missed code path is healed instead of crashing or losing an LED (requirements 3.8, 5.4):
 
 ```
 reconcile(sequence, members):
@@ -68,7 +82,7 @@ No Vue, no DOM, and `.ts` import specifiers so they run directly under Node, lik
 
 | Function | Purpose |
 |---|---|
-| `placeAdjacent(seq, led)`, `placeMany(seq, leds)` | The placement rule above. |
+| `placeAdjacent(seq, led)`, `placeMany(seq, leds)`, `directionAt(seq, i)` | The placement rule above. |
 | `removeLeds(seq, leds)` | Remove LEDs, keeping the rest in order. |
 | `reconcile(seq, members)` | Heal a sequence against its members. Idempotent. |
 | `isPhysicalOrder(seq)` | Drives the informational label (1.3). |
@@ -156,7 +170,7 @@ The shared part of this and `useLedFlash.ts` (find or pick a free id, post, remo
 
 All the logic worth testing is in pure functions, so the plan is Node-runnable tests, like the 200-run round trip used for import:
 
-- **Placement:** every row of the worked-examples table, plus: placing a batch gives the same result as placing its LEDs one by one in ascending order; placing never removes or reorders existing LEDs; a segment in physical order stays in physical order after any additions (3.8, 8.5).
+- **Placement:** every row of the worked-examples table. Properties over random inputs: ascending and descending sequences of two or more members stay ascending or descending after any additions (3.9); an empty or single-member sequence becomes ascending; in any sequence, including a shuffled one, existing members keep their relative order and every LED appears exactly once; placing a batch equals placing its LEDs one by one in ascending order (8.5).
 - **Operations:** `moveBlock`, `nudge`, `reverse`, `reverseRun` preserve the LED set and the relative order of unmoved ones. `reverse` twice is the identity. `reverseRun` returns `null` for a non-contiguous selection.
 - **Reconcile:** idempotent. Handles removed members, new members, and duplicates.
 - **Export parity:** for random projects that never reorder, `buildMap` equals the current algorithm (4.3).
@@ -165,12 +179,10 @@ All the logic worth testing is in pure functions, so the plan is Node-runnable t
 
 Browser checks against the demo and fake controllers cover the drag, keyboard and Test order flows.
 
-## Decision needed: where do the tests live?
+## Test setup (decided)
 
-The repository has no test framework, and the existing tests are throwaway scripts outside it. This feature is the first one where the logic is large enough that keeping tests only in `/tmp` is a real risk. Options:
+The tests run under **Vitest**, added as a dev dependency. It reuses the existing Vite config, so the `@/` import alias works in tests. `npm test` runs them once, and `npm run test:watch` re-runs on change. They live next to the code they check, in `src/utils/*.test.ts` for the pure functions.
 
-1. **Add Vitest** (a dev dependency that uses the existing Vite config). Tests live in the repo and run with `npm test`. Recommended.
-2. **Plain Node scripts** in `tests/`, run with `node --experimental-strip-types`. No dependency, but this needs Node 22.6+ while `engines` allows 20.19.
-3. **Keep scratch scripts.** Cheapest, but nothing protects the feature from regressions.
+The `.ts` import specifiers in `controllerImport.ts` were only there so a bare Node script could load it. Vitest doesn't need them, but they are harmless, and removing them is not part of this work.
 
-The task list assumes option 1 and marks it as a separate first task, so it can be dropped without touching the rest.
+The checks that today exist only as scratch scripts (the import mapping with its 200-run round trip, and the ledmap position lookup) move into the repository as the first tests, so the new suite also protects code that already shipped.

@@ -2,22 +2,23 @@
 
 Each task lists the requirements it satisfies. Work on a short-lived branch per task group and keep `main` building.
 
-## 0. Test setup (optional, see "Decision needed" in design.md)
-- [ ] 0.1 Add Vitest as a dev dependency and an `npm test` script. Move the import and position checks from scratch scripts into `tests/`.
+## 0. Test setup (8.6)
+- [ ] 0.1 Add Vitest as a dev dependency, with `npm test` (run once) and `npm run test:watch`. Vitest 5.1 lists Vite 8 as a supported peer, which matches this project. Confirm the `@/` alias resolves in tests and that `npm run build` still passes.
+- [ ] 0.2 Move the existing scratch checks into `src/utils/*.test.ts`: the import mapping (7 groups plus the 200-run export/import round trip) and the ledmap position lookup. These pass today, so they prove the setup works before new code lands.
 
 ## 1. Pure sequence logic (8.1, 8.5)
-- [ ] 1.1 Create `src/utils/sequence.ts`: `placeAdjacent`, `placeMany`, `removeLeds`, `reconcile`, `isPhysicalOrder`, `moveBlock`, `nudge`, `reverse`, `reverseRun`, `sortPhysical`, `buildMap`.
-- [ ] 1.2 Tests for the placement rule: every row of the worked-examples table in design.md; a batch equals one-by-one ascending placement; existing order is never disturbed; a segment in physical order stays in physical order. (3.1 to 3.4, 3.8, 8.5)
+- [ ] 1.1 Create `src/utils/sequence.ts`: `placeAdjacent`, `placeMany`, `directionAt`, `removeLeds`, `reconcile`, `isPhysicalOrder`, `moveBlock`, `nudge`, `reverse`, `reverseRun`, `sortPhysical`, `buildMap`.
+- [ ] 1.2 Tests for the placement rule: every row of the worked-examples table in design.md (including the reversed rows); the property tests for monotone sequences, single-member and empty sequences, shuffled sequences, and batch equals one-by-one ascending placement. (3.1 to 3.5, 3.9, 8.5)
 - [ ] 1.3 Tests for the operations: LED set preserved; relative order of unmoved LEDs preserved; `reverse` twice is identity; `reverseRun` returns null for a non-contiguous selection. (2.3, 2.4, 2.6)
-- [ ] 1.4 Tests for `reconcile`: idempotent; removed members, new members and duplicates handled. (3.7)
+- [ ] 1.4 Tests for `reconcile`: idempotent; removed members, new members and duplicates handled. (3.8)
 - [ ] 1.5 Test: for random projects that never reorder, `buildMap` equals the current `generateLedmap` output. (4.3)
 
 ## 2. Store (2.7, 3.x)
 - [ ] 2.1 Add `sequences` and `sequenceOf(id)` to `stores/project.ts`; create an empty sequence in `addSegment`; reset in `initProject`.
-- [ ] 2.2 Make `assignLeds`, `unassignLeds` and `deleteSegment` update sequences in the same step as membership: remove from the old segment, `placeMany` into the new one. (3.1 to 3.6)
+- [ ] 2.2 Make `assignLeds`, `unassignLeds` and `deleteSegment` update sequences in the same step as membership: remove from the old segment, `placeMany` into the new one. (3.1 to 3.7)
 - [ ] 2.3 Change undo/redo snapshots to cover assignments and sequences together.
 - [ ] 2.4 Add `moveInSequence`, `nudgeInSequence`, `reverseSequence`, `reverseRunInSequence`, `restorePhysicalOrder`; each is one undo step and sets `isDirty`. (2.1 to 2.5)
-- [ ] 2.5 Tests: assign, unassign, move to another segment, delete, undo and redo keep every sequence consistent with membership. (3.7)
+- [ ] 2.5 Tests: assign, unassign, move to another segment, delete, undo and redo keep every sequence consistent with membership. (3.8)
 
 ## 3. Export (4.x)
 - [ ] 3.1 Make `generateLedmap` call `buildMap`. (4.1)

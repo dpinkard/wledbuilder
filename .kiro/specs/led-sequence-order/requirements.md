@@ -33,14 +33,15 @@ This feature makes the **sequence** a first-class part of the project: visible, 
 - 2.7 Every reorder action is one undoable step. Undo and redo restore the order, not just the assignments.
 
 ### 3. Adding and removing LEDs
-- 3.1 **Placement rule.** When an LED is assigned to a segment that already has members, it is placed immediately after the existing member with the next lowest physical index.
-- 3.2 If the new LED is lower than every existing member, it is placed immediately before the member with the lowest physical index.
-- 3.3 When several LEDs are assigned in one action, they are placed one at a time in ascending physical order. Each placement sees the sequence as it stands, including LEDs already placed. A contiguous run therefore stays together, in ascending order.
-- 3.4 LEDs assigned to an empty segment form its sequence in ascending physical order.
-- 3.5 Moving an LED from one segment to another removes it from the first sequence, leaving the others in their relative order, and places it in the second by the rule above.
-- 3.6 Unassigning an LED removes it from its sequence. The remaining LEDs keep their relative order. Deleting a segment discards its sequence. Reordering segments (the existing drag in the segment list) doesn't change any segment's internal sequence.
-- 3.7 A sequence never lists an LED that isn't in the segment, never omits one that is, and never lists one twice.
-- 3.8 Consequence: a segment in physical order stays in physical order when LEDs are added, so projects that never reorder behave exactly as they do today.
+- 3.1 **Placement rule.** When an LED is assigned to a segment that already has members, it is placed next to its **anchor**: the existing member with the next lowest physical index. The side it goes on follows the direction the sequence is running at the anchor (3.2).
+- 3.2 **Direction.** The direction at the anchor is read from the anchor's neighbor in the sequence: the one after it, or the one before it if the anchor is last. If the sequence runs upward at the anchor (the neighbor has a higher index), a new LED with a higher index goes immediately after the anchor, and one with a lower index immediately before it. If it runs downward, those sides swap. This continues the existing run whichever way it was ordered. With only one member, the direction is upward.
+- 3.3 If the new LED is lower than every existing member, the anchor is the member with the lowest physical index, and the direction rule in 3.2 chooses the side.
+- 3.4 When several LEDs are assigned in one action, they are placed one at a time in ascending physical order. Each placement sees the sequence as it stands, including LEDs already placed. A contiguous run therefore stays together and continues in the direction of the sequence.
+- 3.5 LEDs assigned to an empty segment form its sequence in ascending physical order.
+- 3.6 Moving an LED from one segment to another removes it from the first sequence, leaving the others in their relative order, and places it in the second by the rule above.
+- 3.7 Unassigning an LED removes it from its sequence. The remaining LEDs keep their relative order. Deleting a segment discards its sequence. Reordering segments (the existing drag in the segment list) doesn't change any segment's internal sequence.
+- 3.8 A sequence never lists an LED that isn't in the segment, never omits one that is, and never lists one twice.
+- 3.9 Consequence: a segment in physical order stays in physical order when LEDs are added, and a segment in reverse physical order stays reversed. This holds for any additions once the segment has two or more members. Projects that never reorder therefore behave exactly as they do today.
 
 ### 4. Ledmap and segment export
 - 4.1 The exported `ledmap<N>.json` lists each segment's sequence in segment order. Unassigned LEDs remain `-1` entries at the end, as today.
@@ -68,7 +69,8 @@ This feature makes the **sequence** a first-class part of the project: visible, 
 - 8.2 Round trip: for any assignments and sequences, exporting the ledmap and segments and then importing them gives back the same assignments and sequences.
 - 8.3 Reordering a segment of 2,000 LEDs responds without a noticeable delay.
 - 8.4 The sequence view is usable by keyboard alone.
-- 8.5 The placement rule has tests for: a higher LED than all members, a lower LED than all, an LED between two members, a contiguous run added at once, adding to an empty segment, and adding to a reordered sequence.
+- 8.5 The placement rule has tests for: a higher LED than all members, a lower LED than all, an LED between two members, a contiguous run added at once, adding to an empty segment, adding to a single-member segment, adding to a shuffled sequence, and each of these again on a reversed sequence. A property test checks that ascending and descending sequences of two or more members stay ascending or descending after any additions.
+- 8.6 The tests live in the repository and run with `npm test`.
 
 ## Out of scope
 - Moving an LED between segments by dragging in the sequence view. Assignment keeps working through the main grid.
@@ -79,13 +81,11 @@ This feature makes the **sequence** a first-class part of the project: visible, 
 - Per-segment `rev`, grouping and spacing on the controller.
 
 ## Decided
-- **Where a new LED goes** in an existing sequence: next to its next lowest existing member (3.1 to 3.3).
+- **Where a new LED goes** in an existing sequence: next to its next lowest existing member (3.1).
+- **Direction aware:** the side follows the direction of the sequence at that member, so reversed runs stay reversed (3.2).
+- **Lower than every member:** the anchor is the lowest member, and the same direction rule picks the side (3.3).
+- **Tests:** added to the repository with Vitest (8.6).
 
 ## Open questions
-1. **Placement in a reversed sequence.** The rule is written to the letter, and it gives the right answer in a segment that runs in ascending order. In a reversed one it doesn't. Take a segment reversed to `[7, 6, 5]`:
-   - Adding LED 8: next lowest is 7, so it goes after 7, giving `[7, 8, 6, 5]`. Continuing the run would give `[8, 7, 6, 5]`.
-   - Adding LED 4: nothing is lower, so it goes before 5, giving `[7, 6, 4, 5]`. Continuing the run would give `[7, 6, 5, 4]`.
-
-   The user can fix either by dragging. An alternative is to place the LED on whichever side continues the direction of the neighboring pair, which handles reversed runs but is harder to predict in a shuffled sequence. Keep the plain rule, or add the direction-aware version?
-2. **Lower than every member (3.2).** The rule you gave covers an LED with a lower neighbor. For one with none, 3.2 puts it just before the lowest member, which mirrors your rule. Confirm, or say where it should go.
-3. **The panel.** Assumed a collapsible panel under the LED grid that follows the active segment. A tab or a toggle on the grid would also work.
+1. **The panel.** Assumed a collapsible panel under the LED grid that follows the active segment. A tab or a toggle on the grid would also work.
+2. **Direction in a shuffled sequence.** The direction is read from one neighbor of the anchor, so in a sequence that was shuffled by hand it can point either way depending on where the anchor sits. The result is always valid and easy to fix by dragging. Say if you want a different way to read the direction, for example the overall trend of the whole sequence.
