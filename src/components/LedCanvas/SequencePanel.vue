@@ -68,6 +68,9 @@
         role="listbox"
         aria-label="LEDs in ledmap order. Alt+Arrow keys move the selected LEDs."
         aria-multiselectable="true"
+        :aria-activedescendant="activeId"
+        @focus="onFocus"
+        @blur="listFocused = false"
         @scroll.passive="onScroll"
         @keydown="onKey"
         @dragover.prevent
@@ -86,7 +89,9 @@
           <SequenceTile
             v-for="(led, k) in visible"
             :key="led"
+            :id="`seq-opt-${led}`"
             :led="led"
+            :active="listFocused && led === activeLed"
             :position="firstRow * cols + k + 1"
             :set-size="seq.length"
             :color="segment!.color"
@@ -118,6 +123,7 @@ import { useConnectionStore } from '@/stores/connection'
 import { useLedFlash } from '@/composables/useLedFlash'
 import { useSequenceTest } from '@/composables/useSequenceTest'
 import { reverseRun } from '@/utils/sequence'
+import { moveFocus } from '@/utils/listNav'
 import SequenceTile from './SequenceTile.vue'
 
 const project = useProjectStore()
@@ -175,8 +181,26 @@ const mapStart = computed(() => (segment.value ? project.mapStartOf(segment.valu
 const reordered = computed(() => (segment.value ? project.isReordered(segment.value.id) : false))
 
 // The part of the selection that is in this segment; reorder actions act on it
+// The LED keyboard navigation is on. Tracked by LED, not index, so it stays with
+// its LED when the order changes.
+const listFocused = ref(false)
+const focusedLed = ref<number | null>(null)
+const activeIndex = computed(() => {
+  if (seq.value.length === 0) return -1
+  const i = focusedLed.value === null ? -1 : seq.value.indexOf(focusedLed.value)
+  return i === -1 ? 0 : i
+})
+const activeLed = computed(() => (activeIndex.value >= 0 ? seq.value[activeIndex.value] : null))
+// aria-activedescendant must name an element that exists, and the list is windowed
+const activeId = computed(() => {
+  const i = activeIndex.value
+  const inView = i >= firstRow.value * cols.value && i < (lastRow.value + 1) * cols.value
+  return i >= 0 && inView ? `seq-opt-${seq.value[i]}` : undefined
+})
+
 watch(() => segment.value?.id, () => {
   scrollTop.value = 0
+  focusedLed.value = null
   if (viewport.value) viewport.value.scrollTop = 0
 })
 
@@ -205,35 +229,103 @@ function restore() {
 }
 
 // ── Selection and flash ──────────────────────────────────────
+/** Select the run from the anchor to position i, in sequence order, which is what the user sees here. */
+function selectRangeTo(i: number) {
+  const anchor = selection.anchorIndex
+  const from = anchor === null ? -1 : seq.value.indexOf(anchor)
+  if (anchor === null || from === -1) {
+    selection.selectSingle(seq.value[i])
+    return
+  }
+  selection.selectAll(seq.value.slice(Math.min(from, i), Math.max(from, i) + 1))
+  selection.anchorIndex = anchor // selectAll clears it; a range keeps its anchor
+}
+
 function pick(i: number, e: MouseEvent) {
   const led = seq.value[i]
-  if (e.shiftKey && selection.anchorIndex !== null) {
-    const from = seq.value.indexOf(selection.anchorIndex)
-    if (from === -1) {
-      selection.selectSingle(led)
-    } else {
-      // A range in sequence order, which is what the user sees here
-      const anchor = selection.anchorIndex
-      selection.selectAll(seq.value.slice(Math.min(from, i), Math.max(from, i) + 1))
-      selection.anchorIndex = anchor
-    }
-  } else if (e.ctrlKey || e.metaKey) {
-    selection.toggleIndex(led)
-  } else {
-    selection.selectSingle(led)
-  }
+  if (e.shiftKey && selection.anchorIndex !== null) selectRangeTo(i)
+  else if (e.ctrlKey || e.metaKey) selection.toggleIndex(led)
+  else selection.selectSingle(led)
+  focusedLed.value = led
+  viewport.value?.focus({ preventScroll: true }) // so the keyboard carries on from here
   if (conn.flashOnClick && conn.isConnected()) flashLed(led)
 }
 
 // ── Keyboard ─────────────────────────────────────────────────
+function onFocus() {
+  listFocused.value = true
+  // Start on the first selected LED, so tabbing in doesn't lose your place
+  if (focusedLed.value === null || !seq.value.includes(focusedLed.value)) {
+    focusedLed.value = selectedHere.value[0] ?? seq.value[0] ?? null
+  }
+}
+
+/** Scroll the list just enough to show position i. */
+function ensureVisible(i: number) {
+  const el = viewport.value
+  if (!el) return
+  const top = PAD + Math.floor(i / cols.value) * PITCH
+  const bottom = top + TILE
+  if (top - PAD < el.scrollTop) el.scrollTop = Math.max(0, top - PAD)
+  else if (bottom + PAD > el.scrollTop + el.clientHeight) el.scrollTop = bottom + PAD - el.clientHeight
+  scrollTop.value = el.scrollTop // render the rows now, not on the next scroll event
+}
+
+/** Move the keyboard to position i. With extend, the selection grows to cover the move. */
+function goTo(i: number, extend: boolean) {
+  const led = seq.value[i]
+  if (led === undefined) return
+  if (extend) {
+    const anchor = selection.anchorIndex
+    if ((anchor === null || !seq.value.includes(anchor)) && activeLed.value !== null) {
+      selection.selectSingle(activeLed.value) // the LED we were on becomes the anchor
+    }
+    selectRangeTo(i)
+  }
+  focusedLed.value = led
+  ensureVisible(i)
+}
+
 function onKey(e: KeyboardEvent) {
-  if (!e.altKey || !canMove.value) return
-  if (e.key === 'ArrowLeft') nudgeBy(-1)
-  else if (e.key === 'ArrowRight') nudgeBy(1)
-  else if (e.key === 'Home') toStart()
-  else if (e.key === 'End') toEnd()
-  else return
-  e.preventDefault()
+  // Alt+Arrow/Home/End move the selected LEDs
+  if (e.altKey) {
+    if (!canMove.value) return
+    if (e.key === 'ArrowLeft') nudgeBy(-1)
+    else if (e.key === 'ArrowRight') nudgeBy(1)
+    else if (e.key === 'Home') toStart()
+    else if (e.key === 'End') toEnd()
+    else return
+    e.preventDefault()
+    return
+  }
+
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      selection.selectAll(seq.value) // every LED in this segment
+    }
+    return
+  }
+
+  // Navigate. Shift extends the selection to the new position
+  const pageRows = Math.max(1, Math.floor(viewportHeight.value / PITCH))
+  const next = moveFocus(activeIndex.value, e.key, { length: seq.value.length, cols: cols.value, page: pageRows })
+  if (next !== null) {
+    e.preventDefault()
+    goTo(next, e.shiftKey)
+    return
+  }
+
+  const led = activeLed.value
+  if (led === null) return
+  if (e.key === ' ') {
+    e.preventDefault()
+    selection.toggleIndex(led) // add or remove just this one
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    selection.selectSingle(led) // select only this one, and flash it like a click
+    if (conn.flashOnClick && conn.isConnected()) flashLed(led)
+  }
 }
 
 // ── Drag and drop ────────────────────────────────────────────

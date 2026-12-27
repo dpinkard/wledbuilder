@@ -129,6 +129,8 @@ A ledmap is a list, and its order is what an effect sees as "first", "next" and 
 
 | Action | How |
 |---|---|
+| Move around the list | Tab into it, then the arrow keys, **Home** / **End**, **Page Up** / **Page Down** |
+| Select with the keyboard | **Space** adds or removes the LED, **Shift+arrows** extend the selection, **Enter** selects just that LED (and flashes it), **Ctrl+A** selects the whole segment |
 | Move LEDs | Drag a tile, or a selected group (it moves as a block, keeping its order) |
 | One step earlier or later | **◀ Earlier**, **Later ▶**, or **Alt+←** / **Alt+→** |
 | To the start or end | **⇤ Start**, **End ⇥**, or **Alt+Home** / **Alt+End** |

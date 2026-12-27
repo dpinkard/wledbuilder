@@ -4,6 +4,7 @@
     :class="[
       selected ? 'ring-2 ring-white ring-offset-1 ring-offset-gray-950' : '',
       faded ? 'opacity-40' : '',
+      active ? 'outline outline-2 outline-dashed outline-orange-400 outline-offset-2' : '',
       pinging ? 'led-ping' : '',
     ]"
     :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: color }"
@@ -35,6 +36,7 @@ const props = defineProps<{
   color: string
   selected: boolean
   faded?: boolean      // being dragged
+  active?: boolean     // the option keyboard navigation is on (only while the list has focus)
   markBefore?: boolean // drop marker on the left edge
   markAfter?: boolean  // drop marker on the right edge
   size: number
