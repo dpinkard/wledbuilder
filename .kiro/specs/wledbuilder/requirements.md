@@ -38,7 +38,7 @@ Scope: no physical layout or 2D positioning. LEDs are a flat numbered list. A se
 - 4.6 With a controller connected, clicking an LED blinks that physical LED on the strip for about 1.6 seconds (toggleable, on by default). The LED is located through the ledmap that is active on the controller, whatever the current project says. An LED the map doesn't include can't be lit, and the user is told. Existing segments must not be modified. The clicked tile also pulses on screen.
 
 ### 5. Export and upload
-- 5.1 `ledmap<N>.json` = `{"map":[...]}`: segments in user order, LEDs ascending by physical index within a segment, then one `-1` entry per unassigned LED at the end (WLED's "no pixel" value). The map keeps one entry per LED. Array position is the logical index; value is the physical LED, so unassigned LEDs are never referenced and are never lit. Uploading a map with no assigned LEDs is blocked, since an all `-1` map would turn the strip off.
+- 5.1 `ledmap<N>.json` = `{"map":[...]}`: segments in user order, each segment's LEDs in its sequence (ascending by physical index unless the user reordered it; see the led-sequence-order spec), then one `-1` entry per unassigned LED at the end (WLED's "no pixel" value). The map keeps one entry per LED. Array position is the logical index; value is the physical LED, so unassigned LEDs are never referenced and are never lit. Uploading a map with no assigned LEDs is blocked, since an all `-1` map would turn the strip off.
 - 5.2 Segment config `{"seg":[...]}` with contiguous `start`/`stop`/`len`/`n`, plus a final "Unused" segment when LEDs are unassigned.
 - 5.3 Preset JSON containing `ledmap: N` and the segment array, in a user-chosen preset slot.
 - 5.4 Download each of the above, plus the project file.

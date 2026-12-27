@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { ProjectFile, Segment } from '../types.ts'
 import { rgbToHex, nextPresetColor } from './color.ts'
+import { isPhysicalOrder } from './sequence.ts'
+import { PROJECT_FILE_VERSION } from './projectFile.ts'
 
 /** A segment as WLED reports it (state or preset). Only the fields we use. */
 export interface RemoteSegment {
@@ -25,6 +27,7 @@ export interface ImportStats {
   ledCount: number
   skipped: number        // segments ignored (empty, "Unused", or fully overwritten)
   outOfRange: number     // map entries that pointed outside the strip
+  reordered: number      // segments whose LEDs are not in physical order
 }
 
 const isUsable = (s: RemoteSegment) =>
@@ -64,6 +67,10 @@ function colorOf(s: RemoteSegment): string {
  *
  * LEDs no segment covers stay unassigned, which round-trips with the
  * trailing "Unused" segment this app exports.
+ *
+ * The order the map gives is kept: each segment's sequence is its LEDs in
+ * map order, minus -1 slots, out-of-range entries and LEDs a later
+ * overlapping segment took over. Without a map that is physical order.
  */
 export function buildProjectFile(opts: {
   name: string
@@ -96,14 +103,29 @@ export function buildProjectFile(opts: {
     }
   })
 
+  // Each segment's LEDs in the order the walk visits them (first visit wins)
+  const walked: number[][] = usable.map(() => [])
+  const placed = new Set<number>()
+  usable.forEach((s, k) => {
+    const from = Math.max(0, s.start ?? 0)
+    const to = Math.min(logicalLength, s.stop as number)
+    for (let i = from; i < to; i++) {
+      const p = map ? map[i] : i
+      if (p === undefined || p < 0 || p >= ledCount) continue
+      if (owner[p] === k && !placed.has(p)) { placed.add(p); walked[k].push(p) }
+    }
+  })
+
   // Drop segments that ended up with no LEDs (fully overwritten), then renumber.
   const used = new Set<number>()
   owner.forEach(o => { if (o !== null) used.add(o) })
   const remap = new Map<number, number>()
   const segments: Segment[] = []
+  const sequences: number[][] = []
   usable.forEach((s, k) => {
     if (!used.has(k)) { skipped++; return }
     remap.set(k, segments.length)
+    sequences.push(walked[k])
     segments.push({
       id: uuidv4(),
       label: (s.n ?? '').trim() || `Segment ${(s.id ?? k) + 1}`,
@@ -114,13 +136,14 @@ export function buildProjectFile(opts: {
   const leds = owner.map(o => (o === null ? null : remap.get(o) ?? null))
 
   return {
-    file: { version: 1, name: opts.name, ledCount, segments, leds },
+    file: { version: PROJECT_FILE_VERSION, name: opts.name, ledCount, segments, leds, sequences },
     stats: {
       segments: segments.length,
       assigned: leds.filter(l => l !== null).length,
       ledCount,
       skipped,
       outOfRange,
+      reordered: sequences.filter(seq => !isPhysicalOrder(seq)).length,
     },
   }
 }
