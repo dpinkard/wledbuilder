@@ -92,3 +92,68 @@ describe('export then import', () => {
     }
   })
 })
+
+describe('import keeps the order the map gives', () => {
+  const seqOf = (f: ProjectFile, label: string) => f.sequences![f.segments.findIndex(s => s.label === label)]
+
+  it('lists a segment in map order, not physical order', () => {
+    const r = buildProjectFile({
+      name: 'x', ledCount: 8, map: [5, 4, 3, 0, 1, 2, 6, 7],
+      segments: [{ n: 'A', start: 0, stop: 3 }, { n: 'B', start: 3, stop: 6 }],
+    })
+    expect(seqOf(r.file, 'A')).toEqual([5, 4, 3])
+    expect(seqOf(r.file, 'B')).toEqual([0, 1, 2])
+    expect(r.stats.reordered).toBe(1) // A is reversed, B is in physical order
+  })
+
+  it('without a map the segment is in physical order', () => {
+    const r = buildProjectFile({ name: 'x', ledCount: 6, map: null, segments: [{ n: 'A', start: 1, stop: 4 }] })
+    expect(seqOf(r.file, 'A')).toEqual([1, 2, 3])
+    expect(r.stats.reordered).toBe(0)
+  })
+
+  it('skips -1 slots, out-of-range entries and LEDs taken by a later segment', () => {
+    const r = buildProjectFile({
+      name: 'x', ledCount: 6, map: [4, -1, 99, 2, 1, 0],
+      segments: [{ n: 'A', start: 0, stop: 6 }, { n: 'B', start: 4, stop: 6 }],
+    })
+    expect(seqOf(r.file, 'A')).toEqual([4, 2]) // 1 and 0 now belong to B
+    expect(seqOf(r.file, 'B')).toEqual([1, 0])
+  })
+
+  it('lists an LED once even if the map repeats it', () => {
+    const r = buildProjectFile({ name: 'x', ledCount: 4, map: [2, 2, 1, 2], segments: [{ n: 'A', start: 0, stop: 4 }] })
+    expect(seqOf(r.file, 'A')).toEqual([2, 1])
+  })
+
+  it('writes a version 2 file with one sequence per segment', () => {
+    const r = buildProjectFile({ name: 'x', ledCount: 6, map: null, segments: [{ n: 'A', start: 0, stop: 2 }, { n: 'B', start: 2, stop: 4 }] })
+    expect(r.file.version).toBe(2)
+    expect(r.file.sequences).toHaveLength(r.file.segments.length)
+  })
+
+  it('round-trips random assignments and sequences through export then import (200 runs)', () => {
+    let seed = 41
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+    const order = ['Red', 'White', 'Gold']
+    for (let trial = 0; trial < 200; trial++) {
+      const n = 2 + Math.floor(rnd() * 70)
+      const assign = Array.from({ length: n }, () => { const v = Math.floor(rnd() * 4); return v === 3 ? null : v })
+      // each segment gets a random order of its LEDs
+      const seqs = order.map((_, k) => assign.flatMap((a, p) => (a === k ? [p] : [])).sort(() => rnd() - 0.5))
+      const map = [...seqs.flat(), ...Array(assign.filter(a => a === null).length).fill(-1)]
+      let cursor = 0
+      const segs = seqs.flatMap((s, k) => {
+        if (!s.length) return []
+        const seg = { n: order[k], start: cursor, stop: cursor + s.length }
+        cursor += s.length
+        return [seg]
+      })
+      const back = buildProjectFile({ name: 't', ledCount: n, map, segments: segs })
+      order.forEach((label, k) => {
+        if (!seqs[k].length) return
+        expect(seqOf(back.file, label), `trial ${trial} ${label}`).toEqual(seqs[k])
+      })
+    }
+  })
+})

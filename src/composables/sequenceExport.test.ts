@@ -121,3 +121,21 @@ describe('checkProjectVersion', () => {
     for (const v of [undefined, null, 0, -1, 1.5, '2', NaN]) expect(() => checkProjectVersion(v)).toThrow(/no valid version/)
   })
 })
+
+describe('import round trip through the store', () => {
+  it('a project exported as ledmap + segments imports back with the same order', async () => {
+    const { buildProjectFile } = await import('@/utils/controllerImport')
+    p.reverseSequence(red)
+    p.moveInSequence(white, [6], 2) // [7, 8, 6]
+    const { generateLedmap, generateSegmentConfig } = useExport()
+    const map = generateLedmap()
+    const segs = generateSegmentConfig()
+
+    const { file } = buildProjectFile({ name: 'Cane', ledCount: 12, map, segments: segs })
+    setActivePinia(createPinia())
+    const fresh = useProjectStore()
+    useFileIO().loadProjectFromData(file)
+    expect(fresh.ledmap()).toEqual(map)
+    expect(fresh.sortedSegments.map(s => fresh.sequenceOf(s.id))).toEqual([[3, 2, 1, 0], [7, 8, 6]])
+  })
+})

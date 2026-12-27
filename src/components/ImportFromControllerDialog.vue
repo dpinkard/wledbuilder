@@ -52,6 +52,10 @@
               </li>
             </ul>
             <p v-else class="text-xs text-yellow-400">No segments to import from this source.</p>
+            <p v-if="result.stats.reordered > 0" class="text-xs text-gray-400">
+              {{ result.stats.reordered }} segment{{ result.stats.reordered === 1 ? '' : 's' }}
+              {{ result.stats.reordered === 1 ? 'is' : 'are' }} not in physical order. The order from the ledmap is kept.
+            </p>
             <p v-if="result.stats.outOfRange > 0" class="text-xs text-yellow-400">
               {{ result.stats.outOfRange }} map entries point past the last LED and were ignored.
             </p>
