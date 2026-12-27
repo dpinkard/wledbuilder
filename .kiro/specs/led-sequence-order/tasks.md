@@ -1,0 +1,53 @@
+# LED Sequence Ordering: Tasks
+
+Each task lists the requirements it satisfies. Work on a short-lived branch per task group and keep `main` building.
+
+## 0. Test setup (optional, see "Decision needed" in design.md)
+- [ ] 0.1 Add Vitest as a dev dependency and an `npm test` script. Move the import and position checks from scratch scripts into `tests/`.
+
+## 1. Pure sequence logic (8.1)
+- [ ] 1.1 Create `src/utils/sequence.ts`: `reconcile`, `isAscending`, `moveBlock`, `nudge`, `reverse`, `reverseRun`, `buildMap`.
+- [ ] 1.2 Tests: operations preserve the LED set and relative order; `reverse` twice is identity; `reverseRun` returns null for a non-contiguous selection; `reconcile` is idempotent and handles removed, new and duplicate entries. (2.3, 2.4, 2.6, 3.6)
+- [ ] 1.3 Test: `buildMap` with no custom sequences equals the current `generateLedmap` output on random assignments. (4.3)
+
+## 2. Store (2.7, 3.x)
+- [ ] 2.1 Add `sequences` and `sequenceOf(id)` to `stores/project.ts`; reset them in `initProject`.
+- [ ] 2.2 Prune custom sequences after `assignLeds`, `unassignLeds` and `deleteSegment`, so a reassigned LED lands at the end. (3.1 to 3.5)
+- [ ] 2.3 Change undo/redo snapshots to cover assignments and sequences together.
+- [ ] 2.4 Add the actions `moveInSequence`, `nudgeInSequence`, `reverseSequence`, `reverseRunInSequence`, `sortSequence`; each is one undo step, sets `isDirty`, and stores nothing when the result is ascending. (2.1 to 2.5, 1.3)
+- [ ] 2.5 Tests: assign, unassign, move to another segment, delete, undo and redo keep every sequence consistent. (3.6)
+
+## 3. Export (4.x)
+- [ ] 3.1 Make `generateLedmap` call `buildMap`.
+- [ ] 3.2 Confirm segment ranges and the preset are unchanged by reordering. (4.2, 4.4)
+
+## 4. Project file v2 (5.x)
+- [ ] 4.1 Widen `ProjectFile` to `version: 1 | 2` with optional `sequences`.
+- [ ] 4.2 Save version 2 with `sequences` aligned to `segments`; load version 1 and 2; refuse versions above 2 with a clear message. Reconcile on load. (5.1 to 5.4)
+- [ ] 4.3 Tests: v1 file loads as default order; v2 round-trips; a corrupt sequence is repaired; a v3 file is refused.
+
+## 5. Import (6.x)
+- [ ] 5.1 In `buildProjectFile`, collect each kept segment's LEDs in map order, skipping `-1`, out-of-range and overwritten entries; store `null` when ascending; return `file.sequences`. (6.1, 6.2)
+- [ ] 5.2 Add `customOrder` to `ImportStats` and show it in `ImportFromControllerDialog.vue`. (6.3)
+- [ ] 5.3 Test: random assignments with random sequences survive export, then import, with identical sequences (200 runs, including `-1` and overlaps). (8.2)
+
+## 6. Sequence panel (1.x, 2.x, 8.3, 8.4)
+- [ ] 6.1 Add `SequenceTile.vue` and `SequencePanel.vue`; mount the panel under the grid in `LedCanvas.vue`, collapsible, following the active segment. Show the segment's map positions and the "Custom order" label. (1.1 to 1.3)
+- [ ] 6.2 Share selection with the main grid; clicking a tile flashes the LED when connected. (1.4, 1.5)
+- [ ] 6.3 Drag to reorder, moving a selected group as a block, with a drop marker. (2.1)
+- [ ] 6.4 Buttons and Alt+Arrow shortcuts for earlier, later, start, end; Reverse, Reverse selection (disabled with a reason when not contiguous), Sort ascending. (2.2 to 2.5)
+- [ ] 6.5 Keyboard-only pass: focus order, Alt+Arrow, button access. (8.4)
+- [ ] 6.6 Check a 2,000-LED segment for lag when dragging and reversing. (8.3)
+
+## 7. Test order (7.1, should have)
+- [ ] 7.1 Extract the temporary-segment helper (pick a free id, post, remove) from `useLedFlash.ts` into a shared function.
+- [ ] 7.2 Add `useSequenceTest.ts`: compare the controller's active map to `generateLedmap()` and stop with a message if they differ; sweep the segment with a stride so it takes at most about 7 seconds; Stop button; clean up on finish and on leave.
+- [ ] 7.3 Add the **Test order** button to the panel.
+
+## 8. Docs
+- [ ] 8.1 README: add to the features list; document the sequence panel and shortcuts in "Using the editor"; note the sequence in the ledmap export row; list the project file v2 change and that older builds can't open it; note that import ignores the controller's `rev` flag.
+- [ ] 8.2 Update `.kiro/specs/wledbuilder/requirements.md` 5.1 (order within a segment is now the sequence) and `design.md` (ledmap generation).
+
+## 9. Verification
+- [ ] 9.1 Browser run against a fake controller: reorder, upload, flash by position, Test order, undo, save and reload.
+- [ ] 9.2 With the user's go-ahead, run Test order and flash against the real controller and confirm the strip follows the new order. This briefly adds and removes a segment on the running display.
