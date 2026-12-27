@@ -62,24 +62,22 @@ const presetSlot = ref(1)
 const ledmapSlot = ref(1)
 
 function downloadLedmap() {
-  const name = `ledmap${ledmapSlot.value}.json`
-  fileIO.downloadFile(name, JSON.stringify(exporter.generateLedmapFile()))
-  toast.success(`${name} downloaded`)
+  const name = fileIO.downloadFile(`ledmap${ledmapSlot.value}.json`, JSON.stringify(exporter.generateLedmapFile()))
+  toast.success(`Downloaded ${name}`)
 }
 
 function downloadSegments() {
-  fileIO.downloadFile('segments.json', JSON.stringify({ seg: exporter.generateSegmentConfig() }, null, 2))
-  toast.success('segments.json downloaded')
+  const name = fileIO.downloadFile('segments.json', JSON.stringify({ seg: exporter.generateSegmentConfig() }, null, 2))
+  toast.success(`Downloaded ${name}`)
 }
 
 function downloadPreset() {
-  fileIO.downloadFile('preset.json', JSON.stringify(exporter.generatePreset(presetSlot.value, ledmapSlot.value), null, 2))
-  toast.success('preset.json downloaded')
+  const name = fileIO.downloadFile('preset.json', JSON.stringify(exporter.generatePreset(presetSlot.value, ledmapSlot.value), null, 2))
+  toast.success(`Downloaded ${name}`)
 }
 
 function downloadProject() {
-  fileIO.saveProject()
-  toast.success('Project saved')
+  toast.success(`Saved ${fileIO.saveProject()}`)
 }
 
 async function pushLedmap() {

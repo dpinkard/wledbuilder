@@ -1,26 +1,37 @@
 import { useProjectStore } from '@/stores/project'
+import { useConnectionStore } from '@/stores/connection'
+import { downloadName } from '@/utils/downloadName'
 import { useExport } from './useExport'
 import type { ProjectFile, Segment } from '@/types'
 import { checkProjectVersion, savedSequences } from '@/utils/projectFile'
 
 export function useFileIO() {
   const project = useProjectStore()
+  const conn = useConnectionStore()
   const { generateProjectFile } = useExport()
 
-  function downloadFile(filename: string, content: string, mime = 'application/json') {
+  /**
+   * Download a file. The name gets the controller address and a timestamp in
+   * front (see downloadName). Returns the name it was saved under.
+   */
+  function downloadFile(filename: string, content: string, mime = 'application/json'): string {
+    const name = downloadName(filename, { host: conn.host, port: conn.port, now: new Date() })
     const blob = new Blob([content], { type: mime })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = filename
+    a.download = name
     a.click()
     URL.revokeObjectURL(url)
+    return name
   }
 
-  function saveProject() {
+  /** Download the project file. Returns the name it was saved under. */
+  function saveProject(): string {
     const data = generateProjectFile()
-    downloadFile(`${project.name}.wledbuilder.json`, JSON.stringify(data, null, 2))
+    const name = downloadFile(`${project.name}.wledbuilder.json`, JSON.stringify(data, null, 2))
     project.isDirty = false
+    return name
   }
 
   function loadProjectFromData(data: ProjectFile) {
