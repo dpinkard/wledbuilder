@@ -42,7 +42,15 @@
           @click="reverseSelected"
         >Reverse selection</button>
         <button class="seq-btn" :disabled="!reordered" title="Sort the segment back into ascending physical order" @click="restore">Restore physical order</button>
-        <slot name="actions" :segment="segment" :sequence="seq" />
+        <div class="w-px h-4 bg-gray-700 mx-0.5" />
+        <button
+          v-if="!sweep.running.value"
+          class="seq-btn"
+          :disabled="seq.length < 2 || !conn.isConnected()"
+          :title="conn.isConnected() ? 'Sweep a lit block along this segment on the strip, in this order. The controller must be running this project\'s ledmap.' : 'Connect to a controller to test the order on the strip'"
+          @click="segment && sweep.start(segment.id)"
+        >Test order</button>
+        <button v-else class="seq-btn !bg-orange-800 hover:!bg-orange-700" title="Stop the sweep" @click="sweep.stop()">Stop test</button>
       </div>
 
       <p v-if="!segment" class="text-xs text-gray-600 py-2">Select a segment in the left panel to see and change the order of its LEDs.</p>
@@ -108,6 +116,7 @@ import { useProjectStore } from '@/stores/project'
 import { useSelectionStore } from '@/stores/selection'
 import { useConnectionStore } from '@/stores/connection'
 import { useLedFlash } from '@/composables/useLedFlash'
+import { useSequenceTest } from '@/composables/useSequenceTest'
 import { reverseRun } from '@/utils/sequence'
 import SequenceTile from './SequenceTile.vue'
 
@@ -115,6 +124,7 @@ const project = useProjectStore()
 const selection = useSelectionStore()
 const conn = useConnectionStore()
 const { flashLed } = useLedFlash()
+const sweep = useSequenceTest()
 
 const open = ref(true)
 
@@ -157,7 +167,7 @@ watch(viewport, (el, old) => {
   if (el) { width.value = el.clientWidth; observer?.observe(el) }
 })
 onMounted(() => { if (viewport.value) observer?.observe(viewport.value) })
-onBeforeUnmount(() => { observer?.disconnect(); if (frame) cancelAnimationFrame(frame) })
+onBeforeUnmount(() => { observer?.disconnect(); if (frame) cancelAnimationFrame(frame); sweep.stop() })
 
 const segment = computed(() => project.segments.find(s => s.id === selection.activeSegmentId) ?? null)
 const seq = computed(() => (segment.value ? project.sequenceOf(segment.value.id) : []))
