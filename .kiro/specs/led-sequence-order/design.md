@@ -149,11 +149,11 @@ New component `SequencePanel.vue`, a collapsible panel under the LED grid in `Le
 New `composables/useSequenceTest.ts`.
 
 1. **Check the map first.** Fetch the controller's active ledmap with `activeLedmap` and compare it to `generateLedmap()`. If it differs, tell the user to upload the ledmap first and stop. Otherwise the sweep would light the wrong LEDs.
-2. **Sweep.** Reuse the temporary one-LED segment from flash-on-click (`wledbuilder-flash`, solid white). Step its `start` through the segment's logical range `[segStart, segStop)`. The segment's start is the sum of earlier segments' LED counts, the same value `generateSegmentConfig` uses.
-3. **Pace.** About 8 steps per second. For long segments, advance by a stride of `ceil(length / 50)` so a sweep never takes more than about 7 seconds.
+2. **Sweep.** Reuse the temporary segment from flash-on-click (`wledbuilder-flash`, solid white) through `useTempSegment`. Move it through the segment's map positions with `planSweep(start, length)`. The start is the sum of earlier segments' LED counts (`mapStartOf`), the same value `generateSegmentConfig` uses.
+3. **Pace.** About 8 steps per second. `planSweep` lights one LED per step for short segments, and a block of `ceil(length / 50)` LEDs per step for long ones, so a sweep is at most 50 steps (about 7 seconds) and still covers every position exactly once, in order.
 4. **Stop and clean up.** A Stop button, leaving the page, or the end of the sweep removes the temporary segment. Starting a new sweep or a flash replaces the old one. The user's own segments are never modified.
 
-The shared part of this and `useLedFlash.ts` (find or pick a free id, post, remove) should be extracted into one helper rather than copied.
+The shared part (find or pick a free id, post, remove) lives in `useTempSegment.ts`, used by both. While a sweep runs, clicks do not move the segment.
 
 ## Interactions with existing features
 

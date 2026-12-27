@@ -26,7 +26,7 @@ Vue 3 (Composition API, `<script setup>`), TypeScript, Vite, Pinia, Tailwind CSS
 ## Ledmap generation
 ```
 result = []
-for seg in segments (by order): result += physical indices of its LEDs, ascending
+for seg in segments (by order): result += the segment's sequence   // ascending unless reordered; see led-sequence-order
 result += -1, once per unassigned LED   // WLED: "-1 in the map for gaps/blank/null LEDs"
 file = {"map": result}
 ```
