@@ -83,6 +83,11 @@ function downloadProject() {
 }
 
 async function pushLedmap() {
+  // Unassigned LEDs are written as -1, so an empty project makes an all -1 map that turns the strip off.
+  if (project.assignedCount === 0) {
+    toast.error('Assign at least one LED first. A map with no assigned LEDs would turn the whole strip off.')
+    return
+  }
   try {
     await api.uploadLedmap(JSON.stringify(exporter.generateLedmapFile()), ledmapSlot.value)
     toast.success(`ledmap${ledmapSlot.value}.json uploaded to WLED`)
