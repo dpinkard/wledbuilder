@@ -10,7 +10,7 @@ Every download has a fixed name: `ledmap1.json`, `segments.json`, `preset.json`,
 2. `<host>` is the controller address in the connection panel, as the user typed it (an IP address or a hostname). A port other than 80 is included.
 3. `<timestamp>` is local time when the file is downloaded, as `YYYYMMDD-HHMMSS`. It sorts in time order and two downloads a second apart get different names.
 4. With no controller address entered, the name is `<timestamp>_<name>`.
-5. The name contains only letters, digits, `.`, `-` and `_`. Any other character in the address (for example the port's `:`, or an IPv6 address) becomes `-`. Today's `<name>` part is kept as it is.
+5. The added prefix (the address and the timestamp) contains only letters, digits, `.` and `-`, with `_` between the parts. Any other character in the address (for example the port's `:`, or an IPv6 address) becomes `-`. Today's `<name>` part is kept exactly as it is, so it can contain other characters, such as the spaces in a project name like `Candy Cane.wledbuilder.json`.
 6. Project files keep the `.wledbuilder.json` ending, so **Load** still recognizes them.
 7. Nothing sent to the controller changes. **Upload ledmap** still writes `/ledmapN.json`.
 8. The success message after a download shows the actual file name.
